@@ -58,9 +58,13 @@ if(WIN32)
     target_link_libraries(sosip_core PUBLIC crypt32)
 endif()
 
+if(WIN32)
+    set(SOSIP_ICON_RC "${CMAKE_CURRENT_SOURCE_DIR}/src/icon.rc")
+endif()
 add_executable(sosip src/main.cpp src/headless.cpp src/register.cpp src/account_cli.cpp src/audio/devices.cpp
     src/sip/engine.cpp
-    src/ui/main_window.cpp)
+    src/ui/main_window.cpp
+    ${SOSIP_ICON_RC})
 target_include_directories(sosip PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(sosip PRIVATE sosip_core baresip re ssl crypto)
 if(WIN32)

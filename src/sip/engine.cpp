@@ -271,6 +271,27 @@ void on_command(int id, void *data, void *arg) {
         }
         break;
     case CMD_SELECT_ACCOUNT:
+        if (cmd.text.empty()) {
+            // Deselect: drop the current UA so a removed account is no
+            // longer registered. Refuse mid-call to avoid tearing down
+            // the UA under an active call.
+            if (st->current_call) {
+                EngineEvent e = simple_event(EngineEventType::EngineError);
+                e.text = "cannot deselect account during a call";
+                post_event(st, std::move(e));
+                break;
+            }
+            if (st->current_ua) {
+                ua_stop_register(st->current_ua);
+                ua_destroy(st->current_ua);
+                st->current_ua = nullptr;
+            }
+            EngineEvent e = simple_event(EngineEventType::RegistrationChanged);
+            e.registered = false;
+            e.registering = false;
+            post_event(st, std::move(e));
+            break;
+        }
         select_account(st, cmd.text);
         break;
     case CMD_QUIT:

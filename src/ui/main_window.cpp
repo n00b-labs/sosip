@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -40,6 +41,18 @@ struct UiState {
     bool registered = false;
     bool registering = false;
     std::string status_text = "Engine starting...";
+    // Add-account form. The password lives only in this buffer (and in
+    // Account::password during add) until AccountStore::save DPAPI-protects
+    // it; it is never logged or printed.
+    char form_display_name[128] = {};
+    char form_login[128] = {};
+    char form_server[256] = {};
+    char form_auth_user[128] = {};
+    char form_password[256] = {};
+    int form_port = 5060;
+    int form_transport = 0; // 0 = udp, 1 = tcp
+    int form_regint = 3600;
+    std::string form_error;
     std::chrono::steady_clock::time_point connected_at{};
     HWND hwnd = nullptr;
 };
@@ -172,6 +185,156 @@ void persist_device(UiState &ui, sosip::DeviceKind kind, const std::string &id) 
         ui.status_text = "Failed to save device choice: " + error;
 }
 
+bool call_active(const UiState &ui) {
+    const auto state = ui.call.state();
+    return state == sosip::CallState::IncomingRinging ||
+           state == sosip::CallState::OutgoingRinging ||
+           state == sosip::CallState::Connected ||
+           state == sosip::CallState::Ending;
+}
+
+// Select the account at index in ui.store, sync the device combos and
+// ask the engine to load it. Used by the Account combo, by run_window's
+// initial selection, and by the add/remove form.
+void select_account_index(UiState &ui, int index) {
+    if (index < 0 ||
+        static_cast<std::size_t>(index) >= ui.store.accounts.size())
+        return;
+    ui.selected_account = index;
+    const auto &a = ui.store.accounts[static_cast<std::size_t>(index)];
+    ui.selected_source = device_index(ui.sources, a.audio_source_dev);
+    ui.selected_player = device_index(ui.players, a.audio_player_dev);
+    auto command = make_command(sosip::EngineCommandType::SelectAccount);
+    command.text = a.id;
+    send(ui, std::move(command));
+    ui.registered = false;
+    ui.registering = true;
+}
+
+void clear_account_form(UiState &ui) {
+    std::memset(ui.form_display_name, 0, sizeof(ui.form_display_name));
+    std::memset(ui.form_login, 0, sizeof(ui.form_login));
+    std::memset(ui.form_server, 0, sizeof(ui.form_server));
+    std::memset(ui.form_auth_user, 0, sizeof(ui.form_auth_user));
+    // Overwrite the password buffer before clearing so the secret is not
+    // left in the array between frames.
+    volatile char *pw = reinterpret_cast<volatile char *>(ui.form_password);
+    for (std::size_t i = 0; i < sizeof(ui.form_password); ++i)
+        pw[i] = 0;
+    ui.form_port = 5060;
+    ui.form_transport = 0;
+    ui.form_regint = 3600;
+    ui.form_error.clear();
+}
+
+void add_account_from_form(UiState &ui) {
+    ui.form_error.clear();
+    sosip::Account account;
+    account.id = sosip::generate_account_id();
+    account.display_name = ui.form_display_name;
+    account.login = ui.form_login;
+    account.server = ui.form_server;
+    account.port = ui.form_port;
+    account.transport = ui.form_transport == 1 ? "tcp" : "udp";
+    account.auth_user = ui.form_auth_user;
+    account.password = ui.form_password; // in memory only, below
+    account.regint = ui.form_regint;
+
+    std::string error;
+    if (!sosip::validate_account(account, error)) {
+        ui.form_error = error;
+        return;
+    }
+    if (!ui.store.load(error)) {
+        ui.form_error = "Failed to load accounts: " + error;
+        return;
+    }
+    if (!ui.store.add(account, error)) {
+        ui.form_error = error;
+        return;
+    }
+    if (!ui.store.save(error)) {
+        ui.form_error = "Failed to save accounts: " + error;
+        // Revert the in-memory list to what is actually persisted.
+        std::string reload_error;
+        (void)ui.store.load(reload_error);
+        return;
+    }
+    const std::string new_id = account.id;
+    clear_account_form(ui);
+    for (std::size_t i = 0; i < ui.store.accounts.size(); ++i) {
+        if (ui.store.accounts[i].id == new_id) {
+            select_account_index(ui, static_cast<int>(i));
+            break;
+        }
+    }
+}
+
+void remove_selected_account(UiState &ui) {
+    if (ui.selected_account < 0 ||
+        static_cast<std::size_t>(ui.selected_account) >= ui.store.accounts.size() ||
+        call_active(ui))
+        return;
+    const std::string id = ui.store.accounts[static_cast<std::size_t>(ui.selected_account)].id;
+    std::string error;
+    if (!ui.store.load(error)) {
+        ui.form_error = "Failed to load accounts: " + error;
+        return;
+    }
+    if (!ui.store.remove(id, error)) {
+        ui.form_error = error;
+        return;
+    }
+    if (!ui.store.save(error)) {
+        ui.form_error = "Failed to save accounts: " + error;
+        std::string reload_error;
+        (void)ui.store.load(reload_error);
+        return;
+    }
+    ui.selected_account = -1;
+    ui.selected_source = 0;
+    ui.selected_player = 0;
+    ui.registered = false;
+    ui.registering = false;
+    // Tell the engine to drop the current UA (empty id = deselect).
+    auto command = make_command(sosip::EngineCommandType::SelectAccount);
+    command.text.clear();
+    send(ui, std::move(command));
+    ui.form_error.clear();
+}
+
+void draw_account_settings(UiState &ui) {
+    ImGui::Separator();
+    ImGui::Text("Account settings");
+
+    bool has_selection = ui.selected_account >= 0 &&
+        static_cast<std::size_t>(ui.selected_account) < ui.store.accounts.size();
+    ImGui::BeginDisabled(!has_selection || call_active(ui));
+    if (ImGui::Button("Remove selected account")) {
+        remove_selected_account(ui);
+    }
+    ImGui::EndDisabled();
+
+    ImGui::InputText("Display name", ui.form_display_name,
+                     sizeof(ui.form_display_name));
+    ImGui::InputText("Login", ui.form_login, sizeof(ui.form_login));
+    ImGui::InputText("Server", ui.form_server, sizeof(ui.form_server));
+    ImGui::InputInt("Port", &ui.form_port);
+    const char *transports[] = {"udp", "tcp"};
+    ImGui::Combo("Transport", &ui.form_transport, transports,
+                 static_cast<int>(std::size(transports)));
+    ImGui::InputText("Auth user (empty = login)", ui.form_auth_user,
+                     sizeof(ui.form_auth_user));
+    ImGui::InputInt("Regint (seconds)", &ui.form_regint);
+    ImGui::InputText("Password", ui.form_password, sizeof(ui.form_password),
+                     ImGuiInputTextFlags_Password);
+    if (ImGui::Button("Add account"))
+        add_account_from_form(ui);
+    if (!ui.form_error.empty())
+        ImGui::TextColored(ImVec4(0.95f, 0.4f, 0.35f, 1.0f), "%s",
+                           ui.form_error.c_str());
+}
+
 void start_call(UiState &ui) {
     std::string number = ui.number;
     if (number.empty())
@@ -225,25 +388,18 @@ void draw_ui(UiState &ui) {
         std::vector<const char *> items;
         for (const auto &l : labels)
             items.push_back(l.c_str());
-        int before = ui.selected_account;
         if (ImGui::Combo("Account", &ui.selected_account, items.data(),
-                         static_cast<int>(items.size()))) {
-            if (ui.selected_account >= 0 &&
-                static_cast<std::size_t>(ui.selected_account) < ui.store.accounts.size()) {
-                const auto &a = ui.store.accounts[static_cast<std::size_t>(ui.selected_account)];
-                ui.selected_source = device_index(ui.sources, a.audio_source_dev);
-                ui.selected_player = device_index(ui.players, a.audio_player_dev);
-                auto command = make_command(sosip::EngineCommandType::SelectAccount);
-                command.text = a.id;
-                send(ui, std::move(command));
-                ui.registered = false;
-                ui.registering = true;
-            }
-        }
-        (void)before;
+                         static_cast<int>(items.size())))
+            select_account_index(ui, ui.selected_account);
+        if (ui.selected_account >= static_cast<int>(items.size()))
+            ui.selected_account = static_cast<int>(items.size()) - 1;
     } else {
         ImGui::TextDisabled("No accounts configured");
+        if (ui.selected_account != -1)
+            ui.selected_account = -1;
     }
+
+    draw_account_settings(ui);
 
     // Device combos.
     {
@@ -467,15 +623,8 @@ int run_window() {
         std::fprintf(stderr, "error: engine failed to start\n");
         return 1;
     }
-    if (ui.selected_account < 0 && !ui.store.accounts.empty()) {
-        ui.selected_account = 0;
-        const auto &a = ui.store.accounts[0];
-        ui.selected_source = device_index(ui.sources, a.audio_source_dev);
-        ui.selected_player = device_index(ui.players, a.audio_player_dev);
-        auto command = make_command(sosip::EngineCommandType::SelectAccount);
-        command.text = a.id;
-        send(ui, std::move(command));
-    }
+    if (ui.selected_account < 0 && !ui.store.accounts.empty())
+        select_account_index(ui, 0);
 
     MSG msg{};
     bool running = true;
