@@ -61,7 +61,7 @@ endif()
 if(WIN32)
     set(SOSIP_ICON_RC "${CMAKE_CURRENT_SOURCE_DIR}/src/icon.rc")
 endif()
-add_executable(sosip src/main.cpp src/headless.cpp src/register.cpp src/account_cli.cpp src/audio/devices.cpp
+add_executable(sosip src/main.cpp src/headless.cpp src/register.cpp src/call.cpp src/account_cli.cpp src/audio/devices.cpp
     src/sip/engine.cpp
     src/ui/main_window.cpp
     ${SOSIP_ICON_RC})
