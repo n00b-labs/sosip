@@ -1,0 +1,45 @@
+cmake_minimum_required(VERSION 3.20)
+project(sosip CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+endif()
+
+# Prebuilt third_party libraries, built by build.ps1 (re, then baresip).
+# Imported here; baresip and re are not added as subdirectories.
+set(SOSIP_THIRD_PARTY "${CMAKE_CURRENT_SOURCE_DIR}/third_party" CACHE PATH
+    "Directory holding prebuilt third_party dependencies")
+
+add_library(baresip STATIC IMPORTED)
+set_target_properties(baresip PROPERTIES
+    IMPORTED_LOCATION "${SOSIP_THIRD_PARTY}/baresip/build/libbaresip.lib"
+    INTERFACE_INCLUDE_DIRECTORIES "${SOSIP_THIRD_PARTY}/baresip/include")
+
+add_library(re STATIC IMPORTED)
+set_target_properties(re PROPERTIES
+    IMPORTED_LOCATION "${SOSIP_THIRD_PARTY}/re/build/re-static.lib"
+    INTERFACE_INCLUDE_DIRECTORIES "${SOSIP_THIRD_PARTY}/re/include")
+
+add_library(ssl STATIC IMPORTED)
+set_target_properties(ssl PROPERTIES
+    IMPORTED_LOCATION "${SOSIP_THIRD_PARTY}/openssl-windows-x64/lib/libssl.lib")
+
+add_library(crypto STATIC IMPORTED)
+set_target_properties(crypto PROPERTIES
+    IMPORTED_LOCATION "${SOSIP_THIRD_PARTY}/openssl-windows-x64/lib/libcrypto.lib")
+
+add_executable(sosip src/main.cpp)
+target_include_directories(sosip PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(sosip PRIVATE baresip re ssl crypto)
+
+if(WIN32)
+    # Windows libraries baresip/re/OpenSSL link against (as in baresip's
+    # own CMakeLists.txt and the baresip.exe link line).
+    target_link_libraries(sosip PRIVATE
+        winmm gdi32 crypt32 strmiids ole32 oleaut32
+        ws2_32 wsock32 iphlpapi qwave dbghelp advapi32)
+endif()
