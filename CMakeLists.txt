@@ -32,9 +32,23 @@ add_library(crypto STATIC IMPORTED)
 set_target_properties(crypto PROPERTIES
     IMPORTED_LOCATION "${SOSIP_THIRD_PARTY}/openssl-windows-x64/lib/libcrypto.lib")
 
-add_executable(sosip src/main.cpp src/headless.cpp)
+add_library(sosip_core
+    src/config/account.cpp
+    src/config/base64.cpp
+    src/config/dpapi.cpp
+    src/config/store.cpp
+    src/support/errors.cpp)
+target_include_directories(sosip_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+if(WIN32)
+    target_link_libraries(sosip_core PUBLIC crypt32)
+endif()
+
+add_executable(sosip src/main.cpp src/headless.cpp src/register.cpp src/account_cli.cpp)
 target_include_directories(sosip PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(sosip PRIVATE baresip re ssl crypto)
+target_link_libraries(sosip PRIVATE sosip_core baresip re ssl crypto)
+
+add_executable(sosip_tests tests/unit/config_tests.cpp)
+target_link_libraries(sosip_tests PRIVATE sosip_core)
 
 if(WIN32)
     # Windows libraries baresip/re/OpenSSL link against (as in baresip's

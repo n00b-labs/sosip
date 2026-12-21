@@ -208,4 +208,7 @@ Invoke-Checked cmake -ArgumentList @(
 Write-Host 'Building sosip...'
 Invoke-Checked cmake -ArgumentList @('--build', (Join-Path $Root 'build'), '-j')
 
+Write-Host 'Running sosip_tests...'
+Invoke-Checked (Join-Path $Root 'build\sosip_tests.exe')
+
 Write-Host 'sosip build OK.'
