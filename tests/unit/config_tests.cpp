@@ -1,6 +1,7 @@
 // Dependency-free unit tests for sosip config and error mapping.
 // Run by build.ps1 via the sosip_tests target.
 #include "config/account.h"
+#include "core/call_state.h"
 #include "config/base64.h"
 #include "config/dpapi.h"
 #include "config/store.h"
@@ -179,6 +180,46 @@ int main() {
     check(sosip::map_timeout(3000).code == ErrorCode::Timeout, "expiry -> Timeout");
     check(sosip::map_invalid_account("bad aor").code == ErrorCode::InvalidAccount, "sync error -> InvalidAccount");
     check(std::string(sosip::error_code_name(ErrorCode::AuthFailed)) == "AuthFailed", "error code name");
+
+    // --- call state machine ---
+    {
+        using sosip::CallState;
+        using sosip::CallStateMachine;
+        CallStateMachine m;
+        check(m.state() == CallState::Idle, "call state starts idle");
+        check(!m.can_call(false) && m.can_call(true), "idle can call only with a number");
+        check(!m.can_hangup() && !m.can_mute() && !m.can_accept() && !m.can_dtmf(),
+              "idle gates all call buttons");
+        m.on_outgoing("sip:bob@127.0.0.1:5061", "Bob");
+        check(m.state() == CallState::OutgoingRinging && m.peer_uri() == "sip:bob@127.0.0.1:5061",
+              "outgoing -> OutgoingRinging with peer");
+        check(m.can_hangup() && !m.can_mute() && !m.can_accept(), "outgoing gates: hangup only");
+        m.on_incoming("sip:eve@127.0.0.1:5061", "Eve");
+        check(m.state() == CallState::OutgoingRinging, "second incoming ignored while busy");
+        m.on_connected("sip:bob@127.0.0.1:5061", "Bob");
+        check(m.state() == CallState::Connected, "established -> Connected");
+        check(m.can_mute() && m.can_dtmf() && m.can_hangup() && !m.can_call(true),
+              "connected gates: mute, dtmf, hangup");
+        m.set_muted(true);
+        check(m.muted(), "mute applies when connected");
+        m.on_ending();
+        check(m.state() == CallState::Ending, "ending from connected");
+        m.on_closed("");
+        check(m.state() == CallState::Idle && !m.muted(), "closed after ending -> idle, mute cleared");
+        m.on_incoming("sip:eve@127.0.0.1:5061", "Eve");
+        check(m.state() == CallState::IncomingRinging && m.can_accept() && m.can_hangup(),
+              "incoming -> IncomingRinging, accept+hangup");
+        m.on_closed("603 Decline");
+        check(m.state() == CallState::Failed && m.error() == "603 Decline",
+              "closed while ringing with text -> Failed");
+        m.reset();
+        check(m.state() == CallState::Idle, "reset from Failed -> Idle");
+        m.on_outgoing("sip:bob@127.0.0.1:5061", "");
+        m.on_failed("486 Busy Here");
+        check(m.state() == CallState::Failed && m.error() == "486 Busy Here", "failed keeps error text");
+        m.on_closed("");
+        check(m.state() == CallState::Idle, "closed clears Failed");
+    }
 
     if (failures) {
         std::cerr << failures << " of " << checks << " checks FAILED\n";

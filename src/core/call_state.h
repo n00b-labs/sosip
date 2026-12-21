@@ -1,0 +1,49 @@
+#pragma once
+
+#include <string>
+
+namespace sosip {
+
+enum class CallState { Idle, IncomingRinging, OutgoingRinging, Connected, Ending, Failed };
+
+// Pure call state machine for the UI. No SIP, no threads: the engine
+// reports events and the UI applies them here, then gates buttons on
+// the can_* predicates.
+class CallStateMachine {
+public:
+    CallState state() const { return state_; }
+    const std::string &peer_uri() const { return peer_uri_; }
+    const std::string &peer_name() const { return peer_name_; }
+    const std::string &error() const { return error_; }
+    bool muted() const { return muted_; }
+
+    bool can_call(bool has_number) const {
+        return state_ == CallState::Idle && has_number;
+    }
+    bool can_hangup() const {
+        return state_ == CallState::IncomingRinging ||
+               state_ == CallState::OutgoingRinging || state_ == CallState::Connected;
+    }
+    bool can_mute() const { return state_ == CallState::Connected; }
+    bool can_accept() const { return state_ == CallState::IncomingRinging; }
+    bool can_dtmf() const { return state_ == CallState::Connected; }
+
+    void reset();
+    void on_outgoing(const std::string &peer_uri, const std::string &peer_name);
+    void on_incoming(const std::string &peer_uri, const std::string &peer_name);
+    void on_ringing();
+    void on_connected(const std::string &peer_uri, const std::string &peer_name);
+    void on_ending();
+    void on_closed(const std::string &text);
+    void on_failed(const std::string &text);
+    void set_muted(bool muted);
+
+private:
+    CallState state_ = CallState::Idle;
+    std::string peer_uri_;
+    std::string peer_name_;
+    std::string error_;
+    bool muted_ = false;
+};
+
+} // namespace sosip

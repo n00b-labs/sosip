@@ -21,6 +21,7 @@ if (-not $Root) { $Root = (Get-Location).Path }
 
 $ReTag = 'v4.14.0'
 $BaresipTag = 'v4.14.0'
+$ImGuiTag = 'v1.93.1'
 $OpenSslTag = 'v2026.10.0'
 $OpenSslUrl = "https://github.com/baresip/tools/releases/download/$OpenSslTag/openssl-windows-x64.zip"
 $OpenSslSha256 = '35dcf7d7dc47c7557f89c58202de031be0bbdd3854ed4f13270ebc9342adab07'
@@ -28,6 +29,7 @@ $OpenSslSha256 = '35dcf7d7dc47c7557f89c58202de031be0bbdd3854ed4f13270ebc9342adab
 $ThirdParty = Join-Path $Root 'third_party'
 $ReDir = Join-Path $ThirdParty 're'
 $BaresipDir = Join-Path $ThirdParty 'baresip'
+$ImGuiDir = Join-Path $ThirdParty 'imgui'
 $OpenSslDir = Join-Path $ThirdParty 'openssl-windows-x64'
 $DevDir = Join-Path $Root '.dev'
 
@@ -144,6 +146,7 @@ if (-not (Get-Command cl -ErrorAction SilentlyContinue)) {
 # --- Fetch third_party -------------------------------------------------------
 Ensure-Repo $ReDir 'https://github.com/baresip/re' $ReTag
 Ensure-Repo $BaresipDir 'https://github.com/baresip/baresip' $BaresipTag
+Ensure-Repo $ImGuiDir 'https://github.com/ocornut/imgui' $ImGuiTag
 Ensure-OpenSsl
 $env:OPENSSL_ROOT_DIR = $OpenSslDir
 
