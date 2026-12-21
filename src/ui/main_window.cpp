@@ -55,7 +55,14 @@ struct UiState {
     std::string form_error;
     std::chrono::steady_clock::time_point connected_at{};
     HWND hwnd = nullptr;
+    std::vector<std::string> log_lines;
 };
+
+void add_log(UiState &ui, std::string line) {
+    ui.log_lines.push_back(std::move(line));
+    while (ui.log_lines.size() > 200)
+        ui.log_lines.erase(ui.log_lines.begin());
+}
 
 LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam))
@@ -69,42 +76,65 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
             switch (e.type) {
             case sosip::EngineEventType::EngineReady:
                 ui->status_text = "Engine ready";
+                add_log(*ui, "Engine ready");
                 break;
             case sosip::EngineEventType::EngineError:
                 ui->status_text = "Error: " + e.text;
+                add_log(*ui, "Error: " + e.text);
                 break;
             case sosip::EngineEventType::RegistrationChanged:
                 ui->registered = e.registered;
                 ui->registering = e.registering;
+                if (e.registered)
+                    add_log(*ui, "Registered");
+                else if (e.registering)
+                    add_log(*ui, "Registering...");
+                else
+                    add_log(*ui, e.text.empty() ? "Registration failed"
+                                                : "Registration failed: " + e.text);
                 if (!e.registered && !e.registering && !e.text.empty())
                     ui->status_text = "Registration failed: " + e.text;
                 break;
             case sosip::EngineEventType::IncomingCall:
                 ui->call.on_incoming(e.peer_uri, e.peer_name);
+                add_log(*ui, "Incoming call from " +
+                                 (e.peer_name.empty() ? e.peer_uri : e.peer_name));
                 break;
             case sosip::EngineEventType::OutgoingCall:
                 ui->call.on_outgoing(e.peer_uri, e.peer_name);
+                add_log(*ui, "Outgoing call to " +
+                                 (e.peer_name.empty() ? e.peer_uri : e.peer_name));
                 break;
             case sosip::EngineEventType::Ringing:
                 ui->call.on_ringing();
+                add_log(*ui, "Ringing");
                 break;
             case sosip::EngineEventType::Connected:
                 ui->call.on_connected(e.peer_uri, e.peer_name);
                 ui->connected_at = std::chrono::steady_clock::now();
+                add_log(*ui, "Connected to " +
+                                 (e.peer_name.empty() ? e.peer_uri : e.peer_name));
                 break;
             case sosip::EngineEventType::CallClosed:
                 ui->call.on_closed(e.text);
+                add_log(*ui, e.text.empty() ? "Call closed" : "Call closed: " + e.text);
                 break;
             case sosip::EngineEventType::CallFailed:
                 ui->call.on_failed(e.text.empty() ? "call failed" : e.text);
+                add_log(*ui, "Call failed: " +
+                                 (e.text.empty() ? std::string("call failed") : e.text));
                 break;
-            case sosip::EngineEventType::DeviceList:
+            case sosip::EngineEventType::DeviceList: {
                 ui->sources.clear();
                 ui->players.clear();
                 for (auto &d : e.devices)
                     (d.kind == sosip::DeviceKind::Source ? ui->sources : ui->players)
                         .push_back(std::move(d));
+                add_log(*ui, "Devices loaded: " + std::to_string(ui->sources.size()) +
+                                 " sources, " + std::to_string(ui->players.size()) +
+                                 " players");
                 break;
+            }
             }
             delete message;
         }
@@ -303,9 +333,61 @@ void remove_selected_account(UiState &ui) {
     ui.form_error.clear();
 }
 
-void draw_account_settings(UiState &ui) {
+void section_heading(const char *text, ImVec4 color) {
+    ImGui::TextColored(color, "%s", text);
     ImGui::Separator();
-    ImGui::Text("Account settings");
+}
+
+void apply_theme() {
+    ImGuiStyle &style = ImGui::GetStyle();
+    style.WindowRounding = 8.0f;
+    style.ChildRounding = 8.0f;
+    style.FrameRounding = 6.0f;
+    style.FramePadding = ImVec2(8, 6);
+    style.WindowPadding = ImVec2(14, 12);
+    style.ItemSpacing = ImVec2(8, 8);
+    style.WindowBorderSize = 1.0f;
+    style.ChildBorderSize = 1.0f;
+    style.FrameBorderSize = 1.0f;
+    style.TabRounding = 6.0f;
+    ImGui::GetIO().FontGlobalScale = 1.15f;
+
+    const ImVec4 cream(251.0f / 255, 246.0f / 255, 238.0f / 255, 1.0f);
+    const ImVec4 border(217.0f / 255, 207.0f / 255, 192.0f / 255, 1.0f);
+    const ImVec4 white(1.0f, 1.0f, 1.0f, 1.0f);
+    const ImVec4 teal_hover(234.0f / 255, 246.0f / 255, 247.0f / 255, 1.0f);
+    const ImVec4 teal_active(216.0f / 255, 239.0f / 255, 241.0f / 255, 1.0f);
+    const ImVec4 dark_text(43.0f / 255, 43.0f / 255, 43.0f / 255, 1.0f);
+    ImGuiStyle &s = style;
+    (void)s;
+    style.Colors[ImGuiCol_WindowBg] = cream;
+    style.Colors[ImGuiCol_ChildBg] = cream;
+    style.Colors[ImGuiCol_PopupBg] = white;
+    style.Colors[ImGuiCol_Border] = border;
+    style.Colors[ImGuiCol_FrameBg] = white;
+    style.Colors[ImGuiCol_FrameBgHovered] = teal_hover;
+    style.Colors[ImGuiCol_FrameBgActive] = teal_active;
+    style.Colors[ImGuiCol_Text] = dark_text;
+    style.Colors[ImGuiCol_TextDisabled] = ImVec4(154.0f / 255, 147.0f / 255, 138.0f / 255, 1.0f);
+    style.Colors[ImGuiCol_Button] = ImVec4(232.0f / 255, 226.0f / 255, 214.0f / 255, 1.0f);
+    style.Colors[ImGuiCol_ButtonHovered] = teal_hover;
+    style.Colors[ImGuiCol_ButtonActive] = teal_active;
+    style.Colors[ImGuiCol_Header] = teal_hover;
+    style.Colors[ImGuiCol_HeaderHovered] = teal_active;
+    style.Colors[ImGuiCol_HeaderActive] = teal_active;
+    style.Colors[ImGuiCol_Tab] = teal_hover;
+    style.Colors[ImGuiCol_TabHovered] = teal_active;
+    style.Colors[ImGuiCol_TabSelected] = white;
+    style.Colors[ImGuiCol_TabDimmed] = cream;
+    style.Colors[ImGuiCol_TabDimmedSelected] = white;
+    style.Colors[ImGuiCol_CheckMark] = ImVec4(31.0f / 255, 168.0f / 255, 184.0f / 255, 1.0f);
+    style.Colors[ImGuiCol_SliderGrab] = ImVec4(31.0f / 255, 168.0f / 255, 184.0f / 255, 1.0f);
+    style.Colors[ImGuiCol_ScrollbarBg] = cream;
+    style.Colors[ImGuiCol_ScrollbarGrab] = ImVec4(217.0f / 255, 207.0f / 255, 192.0f / 255, 1.0f);
+}
+
+void draw_account_settings(UiState &ui) {
+    section_heading("ACCOUNT SETTINGS", ImVec4(122.0f / 255, 107.0f / 255, 168.0f / 255, 1.0f));
 
     bool has_selection = ui.selected_account >= 0 &&
         static_cast<std::size_t>(ui.selected_account) < ui.store.accounts.size();
@@ -356,110 +438,127 @@ void start_call(UiState &ui) {
     ui.number[0] = '\0';
 }
 
-void draw_ui(UiState &ui) {
-    ImGui::Begin("sosip", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
+std::string device_name(const std::vector<sosip::WasapiDevice> &devices,
+                        const std::string &id) {
+    if (id.empty())
+        return "Default";
+    for (const auto &d : devices)
+        if (d.id == id)
+            return device_label(d);
+    return id;
+}
 
-    // Registration status.
-    const auto &state = ui.call.state();
-    ImVec4 reg_color(0.6f, 0.6f, 0.6f, 1.0f);
-    std::string reg_text = "No account selected";
-    if (ui.selected_account >= 0) {
-        if (ui.registered) {
-            reg_color = ImVec4(0.4f, 0.9f, 0.4f, 1.0f);
-            reg_text = "Registered";
-        } else if (ui.registering) {
-            reg_color = ImVec4(1.0f, 0.85f, 0.3f, 1.0f);
-            reg_text = "Registering...";
+std::string account_label(const sosip::Account &a) {
+    return a.display_name.empty() ? a.login + "@" + a.server
+                                  : a.display_name;
+}
+
+void draw_phone_tab(UiState &ui, const sosip::CallState &state) {
+    // Top card: registration, account combo, number entry, status.
+    if (ImGui::BeginChild("phone_top", ImVec2(0, 180), true)) {
+        ImVec4 reg_color(0.6f, 0.6f, 0.6f, 1.0f);
+        std::string reg_text = "No account selected";
+        if (ui.selected_account >= 0) {
+            if (ui.registered) {
+                reg_color = ImVec4(0.35f, 0.75f, 0.4f, 1.0f);
+                reg_text = "Registered";
+            } else if (ui.registering) {
+                reg_color = ImVec4(0.9f, 0.7f, 0.25f, 1.0f);
+                reg_text = "Registering...";
+            } else {
+                reg_color = ImVec4(0.85f, 0.4f, 0.4f, 1.0f);
+                reg_text = "Not registered";
+            }
+        }
+        ImGui::TextColored(reg_color, "%s %s", "\xE2\x97\x8F", reg_text.c_str());
+        if (!ui.store.accounts.empty()) {
+            std::vector<std::string> labels;
+            for (const auto &a : ui.store.accounts)
+                labels.push_back(a.display_name.empty()
+                                     ? a.login + "@" + a.server
+                                     : a.display_name + " (" + a.login + "@" + a.server + ")");
+            std::vector<const char *> items;
+            for (const auto &l : labels)
+                items.push_back(l.c_str());
+            if (ImGui::Combo("Account", &ui.selected_account, items.data(),
+                             static_cast<int>(items.size())))
+                select_account_index(ui, ui.selected_account);
+            if (ui.selected_account >= static_cast<int>(items.size()))
+                ui.selected_account = static_cast<int>(items.size()) - 1;
         } else {
-            reg_color = ImVec4(0.95f, 0.4f, 0.35f, 1.0f);
-            reg_text = "Not registered";
+            ImGui::TextDisabled("No accounts configured");
+            if (ui.selected_account != -1)
+                ui.selected_account = -1;
+        }
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(10, 14));
+        bool enter = ImGui::InputText("Number", ui.number, sizeof(ui.number),
+                                      ImGuiInputTextFlags_EnterReturnsTrue);
+        ImGui::PopStyleVar();
+        if (enter && ui.call.can_call(true))
+            start_call(ui);
+        std::string status;
+        switch (state) {
+        case sosip::CallState::Idle: status = "Idle"; break;
+        case sosip::CallState::IncomingRinging:
+            status = "Incoming call from " +
+                     (ui.call.peer_name().empty() ? ui.call.peer_uri()
+                                                  : ui.call.peer_name());
+            break;
+        case sosip::CallState::OutgoingRinging:
+            status = "Calling " + ui.call.peer_uri() + "...";
+            break;
+        case sosip::CallState::Connected: {
+            auto secs = std::chrono::duration_cast<std::chrono::seconds>(
+                            std::chrono::steady_clock::now() - ui.connected_at)
+                            .count();
+            status = "Connected to " + ui.call.peer_uri() +
+                     " (" + std::to_string(secs / 60) + ":" +
+                     (secs % 60 < 10 ? "0" : "") + std::to_string(secs % 60) + ")";
+            break;
+        }
+        case sosip::CallState::Ending: status = "Ending call..."; break;
+        case sosip::CallState::Failed: status = "Failed: " + ui.call.error(); break;
+        }
+        ImGui::Text("%s", status.c_str());
+        if (!ui.status_text.empty())
+            ImGui::TextDisabled("%s", ui.status_text.c_str());
+    }
+    ImGui::EndChild();
+
+    section_heading("AUDIO", ImVec4(184.0f / 255, 87.0f / 255, 107.0f / 255, 1.0f));
+    if (ImGui::BeginChild("audio_card", ImVec2(0, 100), true)) {
+        {
+            std::string id;
+            if (device_combo(ui, "Microphone", ui.sources, ui.selected_source, id)) {
+                persist_device(ui, sosip::DeviceKind::Source, id);
+                auto command = make_command(sosip::EngineCommandType::SetDevice);
+                command.kind = sosip::DeviceKind::Source;
+                command.device_id = id;
+                send(ui, std::move(command));
+            }
+        }
+        {
+            std::string id;
+            if (device_combo(ui, "Speaker", ui.players, ui.selected_player, id)) {
+                persist_device(ui, sosip::DeviceKind::Player, id);
+                auto command = make_command(sosip::EngineCommandType::SetDevice);
+                command.kind = sosip::DeviceKind::Player;
+                command.device_id = id;
+                send(ui, std::move(command));
+            }
         }
     }
-    ImGui::TextColored(reg_color, "%s", reg_text.c_str());
+    ImGui::EndChild();
 
-    // Account combo.
-    if (!ui.store.accounts.empty()) {
-        std::vector<std::string> labels;
-        for (const auto &a : ui.store.accounts) {
-            labels.push_back(a.display_name.empty()
-                                 ? a.login + "@" + a.server
-                                 : a.display_name + " (" + a.login + "@" + a.server + ")");
-        }
-        std::vector<const char *> items;
-        for (const auto &l : labels)
-            items.push_back(l.c_str());
-        if (ImGui::Combo("Account", &ui.selected_account, items.data(),
-                         static_cast<int>(items.size())))
-            select_account_index(ui, ui.selected_account);
-        if (ui.selected_account >= static_cast<int>(items.size()))
-            ui.selected_account = static_cast<int>(items.size()) - 1;
-    } else {
-        ImGui::TextDisabled("No accounts configured");
-        if (ui.selected_account != -1)
-            ui.selected_account = -1;
-    }
-
-    draw_account_settings(ui);
-
-    // Device combos.
-    {
-        std::string id;
-        if (device_combo(ui, "Microphone", ui.sources, ui.selected_source, id)) {
-            persist_device(ui, sosip::DeviceKind::Source, id);
-            auto command = make_command(sosip::EngineCommandType::SetDevice);
-            command.kind = sosip::DeviceKind::Source;
-            command.device_id = id;
-            send(ui, std::move(command));
-        }
-    }
-    {
-        std::string id;
-        if (device_combo(ui, "Speaker", ui.players, ui.selected_player, id)) {
-            persist_device(ui, sosip::DeviceKind::Player, id);
-            auto command = make_command(sosip::EngineCommandType::SetDevice);
-            command.kind = sosip::DeviceKind::Player;
-            command.device_id = id;
-            send(ui, std::move(command));
-        }
-    }
-
-    // Number entry.
-    bool enter = ImGui::InputText("Number", ui.number, sizeof(ui.number),
-                                  ImGuiInputTextFlags_EnterReturnsTrue);
-    if (enter && ui.call.can_call(true))
-        start_call(ui);
-
-    // Status line + duration.
-    std::string status;
-    switch (state) {
-    case sosip::CallState::Idle: status = "Idle"; break;
-    case sosip::CallState::IncomingRinging:
-        status = "Incoming call from " +
-                 (ui.call.peer_name().empty() ? ui.call.peer_uri() : ui.call.peer_name());
-        break;
-    case sosip::CallState::OutgoingRinging:
-        status = "Calling " + ui.call.peer_uri() + "...";
-        break;
-    case sosip::CallState::Connected: {
-        auto secs = std::chrono::duration_cast<std::chrono::seconds>(
-                        std::chrono::steady_clock::now() - ui.connected_at)
-                        .count();
-        status = "Connected to " + ui.call.peer_uri() +
-                 " (" + std::to_string(secs / 60) + ":" +
-                 (secs % 60 < 10 ? "0" : "") + std::to_string(secs % 60) + ")";
-        break;
-    }
-    case sosip::CallState::Ending: status = "Ending call..."; break;
-    case sosip::CallState::Failed: status = "Failed: " + ui.call.error(); break;
-    }
-    ImGui::Text("%s", status.c_str());
-    if (!ui.status_text.empty())
-        ImGui::TextDisabled("%s", ui.status_text.c_str());
-
-    // Dialpad.
-    const char *keys[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"};
+    section_heading("KEYPAD", ImVec4(122.0f / 255, 107.0f / 255, 168.0f / 255, 1.0f));
+    const char *keys[] = {"1", "2 ABC", "3 DEF", "4 GHI", "5 JKL",
+                          "6 MNO", "7 PQRS", "8 TUV", "9 WXYZ", "*", "0", "#"};
+    float avail = ImGui::GetContentRegionAvail().x;
+    float btn_w = (avail - 2.0f * ImGui::GetStyle().ItemSpacing.x) / 3.0f;
+    if (btn_w < 40.0f)
+        btn_w = 40.0f;
     for (int i = 0; i < 12; ++i) {
-        if (ImGui::Button(keys[i], ImVec2(48, 36))) {
+        if (ImGui::Button(keys[i], ImVec2(btn_w, 56))) {
             std::size_t len = std::strlen(ui.number);
             if (len + 1 < sizeof(ui.number)) {
                 ui.number[len] = keys[i][0];
@@ -475,40 +574,157 @@ void draw_ui(UiState &ui) {
             ImGui::SameLine();
     }
 
-    // Call controls.
-    if (ImGui::Button("Call", ImVec2(120, 32)) && ui.call.can_call(true))
-        start_call(ui);
-    ImGui::SameLine();
-    if (ImGui::Button(ui.call.muted() ? "Unmute" : "Mute", ImVec2(120, 32)) &&
-        ui.call.can_mute()) {
-        bool muted = !ui.call.muted();
-        auto command = make_command(sosip::EngineCommandType::Mute);
-        command.muted = muted;
-        send(ui, std::move(command));
-        ui.call.set_muted(muted);
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Hang Up", ImVec2(120, 32)) && ui.call.can_hangup()) {
-        auto command = make_command(sosip::EngineCommandType::Hangup);
-        command.scode = (state == sosip::CallState::IncomingRinging) ? 603 : 0;
-        send(ui, std::move(command));
-        ui.call.on_ending();
-    }
+    ImGui::Spacing();
+    const ImVec4 teal(46.0f / 255, 197.0f / 255, 214.0f / 255, 1.0f);
+    const ImVec4 red(198.0f / 255, 91.0f / 255, 91.0f / 255, 1.0f);
+    const ImVec4 white(1.0f, 1.0f, 1.0f, 1.0f);
+    const ImVec4 amber(217.0f / 255, 164.0f / 255, 65.0f / 255, 1.0f);
+    float ctrl_w = (avail - 2.0f * ImGui::GetStyle().ItemSpacing.x) / 3.0f;
     if (state == sosip::CallState::IncomingRinging) {
-        if (ImGui::Button("Accept", ImVec2(120, 32)) && ui.call.can_accept()) {
+        ImGui::PushStyleColor(ImGuiCol_Button, teal);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(31.0f / 255, 168.0f / 255, 184.0f / 255, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(24.0f / 255, 140.0f / 255, 154.0f / 255, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, white);
+        bool accept = ImGui::Button("Accept", ImVec2(ctrl_w, 40));
+        ImGui::PopStyleColor(4);
+        ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Button, red);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(178.0f / 255, 74.0f / 255, 74.0f / 255, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(160.0f / 255, 62.0f / 255, 62.0f / 255, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, white);
+        bool reject = ImGui::Button("Reject", ImVec2(ctrl_w, 40));
+        ImGui::PopStyleColor(4);
+        if (accept && ui.call.can_accept()) {
             send(ui, make_command(sosip::EngineCommandType::Answer));
             ui.call.on_connected(ui.call.peer_uri(), ui.call.peer_name());
             ui.connected_at = std::chrono::steady_clock::now();
         }
-        ImGui::SameLine();
-        if (ImGui::Button("Reject", ImVec2(120, 32))) {
+        if (reject) {
             auto command = make_command(sosip::EngineCommandType::Hangup);
             command.scode = 603;
             send(ui, std::move(command));
             ui.call.on_ending();
         }
+    } else {
+        ImGui::PushStyleColor(ImGuiCol_Button, teal);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(31.0f / 255, 168.0f / 255, 184.0f / 255, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(24.0f / 255, 140.0f / 255, 184.0f / 255, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, white);
+        bool call_pressed = ImGui::Button("Call", ImVec2(ctrl_w, 40));
+        ImGui::PopStyleColor(4);
+        ImGui::SameLine();
+        if (ui.call.muted()) {
+            ImGui::PushStyleColor(ImGuiCol_Button, amber);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(196.0f / 255, 148.0f / 255, 48.0f / 255, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(180.0f / 255, 135.0f / 255, 40.0f / 255, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, white);
+        }
+        bool mute_pressed = ImGui::Button(ui.call.muted() ? "Unmute" : "Mute",
+                                          ImVec2(ctrl_w, 40));
+        if (ui.call.muted())
+            ImGui::PopStyleColor(4);
+        ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Button, red);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(178.0f / 255, 74.0f / 255, 74.0f / 255, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(160.0f / 255, 62.0f / 255, 62.0f / 255, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, white);
+        bool hangup_pressed = ImGui::Button("Hang Up", ImVec2(ctrl_w, 40));
+        ImGui::PopStyleColor(4);
+        if (call_pressed && ui.call.can_call(true))
+            start_call(ui);
+        if (mute_pressed && ui.call.can_mute()) {
+            bool muted = !ui.call.muted();
+            auto command = make_command(sosip::EngineCommandType::Mute);
+            command.muted = muted;
+            send(ui, std::move(command));
+            ui.call.set_muted(muted);
+        }
+        if (hangup_pressed && ui.call.can_hangup()) {
+            auto command = make_command(sosip::EngineCommandType::Hangup);
+            command.scode = (state == sosip::CallState::IncomingRinging) ? 603 : 0;
+            send(ui, std::move(command));
+            ui.call.on_ending();
+        }
     }
+}
 
+void draw_account_tab(UiState &ui) {
+    section_heading("SELECTED ACCOUNT", ImVec4(184.0f / 255, 87.0f / 255, 107.0f / 255, 1.0f));
+    if (ui.selected_account >= 0 &&
+        static_cast<std::size_t>(ui.selected_account) < ui.store.accounts.size()) {
+        const auto &a = ui.store.accounts[static_cast<std::size_t>(ui.selected_account)];
+        ImGui::Text("Display name: %s", a.display_name.c_str());
+        ImGui::Text("Login: %s", a.login.c_str());
+        ImGui::Text("Server: %s:%d", a.server.c_str(), a.port);
+        ImGui::Text("Transport: %s", a.transport.c_str());
+        ImGui::Text("Auth user: %s", a.effective_auth_user().c_str());
+        ImGui::Text("Regint: %d", a.regint);
+        ImGui::Text("Microphone: %s", device_name(ui.sources, a.audio_source_dev).c_str());
+        ImGui::Text("Speaker: %s", device_name(ui.players, a.audio_player_dev).c_str());
+    } else {
+        ImGui::TextDisabled("No account selected");
+    }
+    draw_account_settings(ui);
+}
+
+void draw_logs_tab(UiState &ui) {
+    section_heading("EVENT LOG", ImVec4(122.0f / 255, 107.0f / 255, 168.0f / 255, 1.0f));
+    if (ImGui::Button("Clear")) {
+        ui.log_lines.clear();
+    }
+    ImGui::BeginChild("logs", ImVec2(0, 0), true,
+                      ImGuiWindowFlags_AlwaysVerticalScrollbar);
+    for (const auto &line : ui.log_lines)
+        ImGui::TextUnformatted(line.c_str());
+    if (!ui.log_lines.empty())
+        ImGui::SetScrollHereY(1.0f);
+    ImGui::EndChild();
+}
+
+void draw_ui(UiState &ui) {
+    ImGui::SetNextWindowSize(ImVec2(560, 720), ImGuiCond_Once);
+    ImGui::Begin("sosip", nullptr,
+                 ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse);
+    const auto &state = ui.call.state();
+    if (ImGui::BeginTabBar("main")) {
+        if (ImGui::BeginTabItem("Phone")) {
+            draw_phone_tab(ui, state);
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Account")) {
+            draw_account_tab(ui);
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Logs")) {
+            draw_logs_tab(ui);
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
+    ImGui::Separator();
+    ImVec4 dot_color(0.6f, 0.6f, 0.6f, 1.0f);
+    std::string dot_text = "Offline";
+    if (ui.selected_account < 0) {
+        dot_text = "No account";
+    } else if (ui.registered) {
+        dot_color = ImVec4(0.35f, 0.75f, 0.4f, 1.0f);
+        dot_text = "Online";
+    } else if (ui.registering) {
+        dot_color = ImVec4(0.9f, 0.7f, 0.25f, 1.0f);
+        dot_text = "Registering...";
+    } else {
+        dot_color = ImVec4(0.85f, 0.4f, 0.4f, 1.0f);
+    }
+    ImGui::TextColored(dot_color, "%s %s", "\xE2\x97\x8F", dot_text.c_str());
+    ImGui::SameLine();
+    if (ui.selected_account >= 0 &&
+        static_cast<std::size_t>(ui.selected_account) < ui.store.accounts.size()) {
+        ImGui::Text("%s", account_label(
+                          ui.store.accounts[static_cast<std::size_t>(ui.selected_account)])
+                          .c_str());
+    } else {
+        ImGui::TextDisabled("--");
+    }
     ImGui::End();
 }
 
@@ -595,7 +811,7 @@ int run_window() {
     }
 
     HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"sosip", WS_OVERLAPPEDWINDOW,
-                                CW_USEDEFAULT, CW_USEDEFAULT, 720, 560, nullptr, nullptr,
+                                CW_USEDEFAULT, CW_USEDEFAULT, 560, 720, nullptr, nullptr,
                                 wc.hInstance, nullptr);
     if (!hwnd) {
         std::fprintf(stderr, "error: CreateWindowExW failed\n");
@@ -612,6 +828,7 @@ int run_window() {
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+    apply_theme();
     ImGui_ImplWin32_Init(hwnd);
     ImGui_ImplDX11_Init(dx.device, dx.context);
     dx11_create_rtv(dx);
@@ -664,7 +881,8 @@ int run_window() {
         ImGui::Render();
 
         if (dx.rtv) {
-            const float clear_color[4] = {0.1f, 0.1f, 0.1f, 1.0f};
+            const float clear_color[4] = {251.0f / 255.0f, 246.0f / 255.0f,
+                                           238.0f / 255.0f, 1.0f};
             dx.context->OMSetRenderTargets(1, &dx.rtv, nullptr);
             dx.context->ClearRenderTargetView(dx.rtv, clear_color);
             ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
