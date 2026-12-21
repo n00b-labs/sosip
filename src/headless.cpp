@@ -1,5 +1,7 @@
 #include "headless.h"
 
+#include "audio/devices.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -20,6 +22,10 @@ struct HeadlessState {
     std::string peer;
     int timeout_ms = 10000;
     std::string audio = "wasapi";
+    std::string audio_source; // WASAPI device ID; empty = default
+    std::string audio_player; // WASAPI device ID; empty = default
+    std::string eff_source = "default"; // validated, after conf_modules
+    std::string eff_player = "default"; // validated, after conf_modules
 
     struct ua *ua = nullptr;
     struct call *call = nullptr;
@@ -201,7 +207,7 @@ int usage_error(const char *message) {
     std::fprintf(stderr,
         "usage: sosip --headless --role caller|callee --port 5060|5061 "
         "--peer sip:<user>@127.0.0.1:<5060|5061> [--timeout-ms N] "
-        "[--audio wasapi|ausine]\n");
+        "[--audio wasapi|ausine] [--audio-source ID] [--audio-player ID]\n");
     return 2;
 }
 
@@ -256,6 +262,16 @@ int run_headless(int argc, char *argv[]) {
                 return 2;
             if (st.audio != "wasapi" && st.audio != "ausine")
                 return usage_error("--audio must be 'wasapi' or 'ausine'");
+        } else if (arg == "--audio-source") {
+            if (!next_value("--audio-source", st.audio_source))
+                return 2;
+            if (st.audio_source.empty())
+                return usage_error("--audio-source requires a device ID");
+        } else if (arg == "--audio-player") {
+            if (!next_value("--audio-player", st.audio_player))
+                return 2;
+            if (st.audio_player.empty())
+                return usage_error("--audio-player requires a device ID");
         } else {
             return usage_error(("unknown argument: " + arg).c_str());
         }
@@ -265,31 +281,35 @@ int run_headless(int argc, char *argv[]) {
     if (!valid_peer(st.peer, st.port))
         return usage_error("--peer must be sip:<user>@127.0.0.1:5060 or "
                            "sip:<user>@127.0.0.1:5061 (not this process's port)");
+    if (st.audio == "ausine" && (!st.audio_source.empty() || !st.audio_player.empty()))
+        return usage_error("--audio-source and --audio-player require --audio wasapi");
 
-    log_state(st, "starting role=%s port=%d peer=%s timeout_ms=%d audio=%s",
+    log_state(st, "starting role=%s port=%d peer=%s timeout_ms=%d audio=%s audio_source=%s audio_player=%s",
               st.caller ? "caller" : "callee", st.port, st.peer.c_str(),
-              st.timeout_ms, st.audio.c_str());
+              st.timeout_ms, st.audio.c_str(),
+              st.audio_source.empty() ? "default" : st.audio_source.c_str(),
+              st.audio_player.empty() ? "default" : st.audio_player.c_str());
 
     int err = 0;
     const bool ausine = st.audio == "ausine";
 
     // In-memory config only; sip_listen binds 127.0.0.1 only.
-    char config_buf[1024];
-    const char *source = ausine ? "ausine,400" : "wasapi,default";
-    const char *driver_module = ausine ? "wasapi" : "wasapi";
-    const char *extra_module = ausine ? "module ausine\n" : "";
-    std::snprintf(config_buf, sizeof(config_buf),
-        "sip_listen 127.0.0.1:%d\n"
+    const std::string source = ausine ? "ausine,400"
+        : "wasapi," + (st.audio_source.empty() ? std::string("default") : st.audio_source);
+    const std::string player = "wasapi," + (st.audio_player.empty() ? std::string("default") : st.audio_player);
+    std::string config_buf =
+        "sip_listen 127.0.0.1:" + std::to_string(st.port) + "\n"
         "sip_transports udp\n"
-        "audio_source %s\n"
-        "audio_player wasapi,default\n"
+        "audio_source " + source + "\n"
+        "audio_player " + player + "\n"
         "module g711\n"
-        "module %s\n"
-        "%s"
+        "module wasapi\n";
+    if (ausine)
+        config_buf += "module ausine\n";
+    config_buf +=
         "module auconv\n"
         "module auresamp\n"
-        "module uuid\n",
-        st.port, source, driver_module, extra_module);
+        "module uuid\n";
 
     dbg_init(DBG_INFO, DBG_NONE);
 
@@ -303,8 +323,8 @@ int run_headless(int argc, char *argv[]) {
     re_thread_async_init(4);
     st.async_ok = true;
 
-    err = conf_configure_buf(reinterpret_cast<const uint8_t *>(config_buf),
-                             std::strlen(config_buf));
+    err = conf_configure_buf(reinterpret_cast<const uint8_t *>(config_buf.data()),
+                             config_buf.size());
     if (err) {
         log_state(st, "conf_configure_buf failed: %d", err);
         goto cleanup;
@@ -340,17 +360,46 @@ int run_headless(int argc, char *argv[]) {
         goto cleanup;
     }
 
+    // Validate requested WASAPI IDs against the enumerated devices: an
+    // unknown ID does not fail a call by itself, so fall back loudly.
+    // Effective IDs are applied per-account below, after ua_alloc.
+    st.eff_source = st.audio_source.empty() ? "default" : st.audio_source;
+    st.eff_player = st.audio_player.empty() ? "default" : st.audio_player;
+    if (!ausine && st.eff_source != "default" &&
+        !sosip::is_known_device(st.eff_source, sosip::DeviceKind::Source)) {
+        log_state(st, "WARNING: unknown audio device %s for --audio-source, falling back to default",
+                  st.eff_source.c_str());
+        st.eff_source = "default";
+    }
+    if (st.eff_player != "default" &&
+        !sosip::is_known_device(st.eff_player, sosip::DeviceKind::Player)) {
+        log_state(st, "WARNING: unknown audio device %s for --audio-player, falling back to default",
+                  st.eff_player.c_str());
+        st.eff_player = "default";
+    }
+
     {
-        char aor[256];
-        std::snprintf(aor, sizeof(aor),
-                      "<sip:%s@127.0.0.1:%d>;regint=0;audio_codecs=pcma,pcmu",
-                      st.caller ? "alice" : "bob", st.port);
-        err = ua_alloc(&st.ua, aor);
+        std::string aor = "<sip:" + std::string(st.caller ? "alice" : "bob") +
+                          "@127.0.0.1:" + std::to_string(st.port) + ">";
+        if (!ausine)
+            aor += ";audio_source=wasapi,default;audio_player=wasapi,default";
+        aor += ";regint=0;audio_codecs=pcma,pcmu";
+        err = ua_alloc(&st.ua, aor.c_str());
         if (err || !st.ua) {
             log_state(st, "ua_alloc failed: %d", err);
             goto cleanup;
         }
-        log_state(st, "ua_alloc ok: %s", aor);
+        log_state(st, "ua_alloc ok: %s", aor.c_str());
+        if (!ausine && st.ua) {
+            if (auto *acc = ua_account(st.ua)) {
+                if (int e = account_set_ausrc_dev(acc, st.eff_source.c_str()))
+                    log_state(st, "WARNING: account_set_ausrc_dev(%s) failed: %d",
+                              st.eff_source.c_str(), e);
+                if (int e = account_set_auplay_dev(acc, st.eff_player.c_str()))
+                    log_state(st, "WARNING: account_set_auplay_dev(%s) failed: %d",
+                              st.eff_player.c_str(), e);
+            }
+        }
     }
 
     err = bevent_register(on_bevent, &st);

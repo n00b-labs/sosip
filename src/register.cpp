@@ -266,7 +266,10 @@ int run_register(int argc, char *argv[]) {
                           ":" + std::to_string(st.account.port);
         if (st.account.transport == "tcp")
             aor += ";transport=tcp";
-        aor += ">;regint=" + std::to_string(st.account.regint) +
+        // Audio device params must be present in the AOR for the
+        // account_set_*_dev setters below to take effect.
+        aor += ">;audio_source=wasapi,default;audio_player=wasapi,default"
+               ";regint=" + std::to_string(st.account.regint) +
                ";audio_codecs=pcma,pcmu";
         err = ua_alloc(&st.ua, aor.c_str());
         if (err || !st.ua) {
@@ -286,6 +289,18 @@ int run_register(int argc, char *argv[]) {
                          mapped.message.c_str());
             st.error = mapped;
             goto cleanup;
+        }
+        // Persisted device choices override the AOR defaults; empty
+        // fields leave the default device in place.
+        if (!st.account.audio_source_dev.empty()) {
+            if (int e = account_set_ausrc_dev(acc, st.account.audio_source_dev.c_str()))
+                std::fprintf(stderr, "WARNING: account_set_ausrc_dev(%s) failed: %d\n",
+                             st.account.audio_source_dev.c_str(), e);
+        }
+        if (!st.account.audio_player_dev.empty()) {
+            if (int e = account_set_auplay_dev(acc, st.account.audio_player_dev.c_str()))
+                std::fprintf(stderr, "WARNING: account_set_auplay_dev(%s) failed: %d\n",
+                             st.account.audio_player_dev.c_str(), e);
         }
         err = account_set_auth_user(acc, st.account.effective_auth_user().c_str());
         if (!err)

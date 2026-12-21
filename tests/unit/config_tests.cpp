@@ -65,6 +65,10 @@ int main() {
     { auto a = good_account(); a.regint = 3601; check(!valid(a), "regint 3601 rejected"); }
     { auto a = good_account(); a.regint = 60; check(valid(a), "regint 60 accepted"); }
     { auto a = good_account(); a.password = ""; check(!valid(a), "empty password rejected"); }
+    { auto a = good_account(); check(valid(a), "empty audio device fields accepted (default)"); }
+    { auto a = good_account(); a.audio_source_dev = "({0.0.1.00000000}.{11111111-2222-3333-4444-555555555555})"; a.audio_player_dev = "({0.0.0.00000000}.{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee})"; check(valid(a), "non-empty audio device IDs accepted"); }
+    { auto a = good_account(); a.audio_source_dev = "bad id"; check(!valid(a), "audio_source_dev with space rejected"); }
+    { auto a = good_account(); a.audio_player_dev = "bad\tid"; check(!valid(a), "audio_player_dev with tab rejected"); }
     { auto a = good_account(); a.id = ""; check(!valid(a), "empty id rejected"); }
 
     // --- base64 ---
@@ -100,6 +104,8 @@ int main() {
         std::string err;
         check(store.load(err) && store.accounts.empty(), "missing file loads as empty list");
         auto a = good_account();
+        a.audio_source_dev = "({0.0.1.00000000}.{11111111-2222-3333-4444-555555555555})";
+        a.audio_player_dev = "({0.0.0.00000000}.{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee})";
         check(store.add(a, err), "store add");
         std::string raw;
         { std::ifstream in(path, std::ios::binary);
@@ -111,6 +117,32 @@ int main() {
         check(loaded.accounts.size() == 1 && loaded.accounts[0].login == "alice" &&
               loaded.accounts[0].password == "s3cret-test-password" &&
               loaded.accounts[0].port == 5071, "store round-trip restores fields and password");
+        check(loaded.accounts.size() == 1 &&
+              loaded.accounts[0].audio_source_dev == a.audio_source_dev &&
+              loaded.accounts[0].audio_player_dev == a.audio_player_dev,
+              "store round-trip restores audio device fields");
+        check(raw.find("\"audio_source_dev\"") != std::string::npos &&
+              raw.find("\"audio_player_dev\"") != std::string::npos,
+              "store serializes audio device fields");
+        // An account without device fields (pre-step-4 file) still loads.
+        {
+            auto bare = good_account();
+            bare.id = "bare-1";
+            sosip::AccountStore bare_store(path);
+            std::string berr;
+            check(bare_store.load(berr) && bare_store.remove("test-1", berr) && bare_store.add(bare, berr), "store add bare account");
+            std::string bare_raw;
+            { std::ifstream in(path, std::ios::binary);
+              bare_raw.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()); }
+            check(bare_raw.find("audio_source_dev") == std::string::npos &&
+                  bare_raw.find("audio_player_dev") == std::string::npos,
+                  "empty device fields are omitted from file");
+            sosip::AccountStore bare_loaded(path);
+            check(bare_loaded.load(berr) && bare_loaded.accounts.size() == 1 &&
+                  bare_loaded.accounts[0].audio_source_dev.empty() &&
+                  bare_loaded.accounts[0].audio_player_dev.empty(),
+                  "account without device fields loads as default");
+        }
         check(loaded.find_by_id("test-1") != nullptr && loaded.find_by_id("nope") == nullptr, "find_by_id");
         check(loaded.remove("test-1", err) && loaded.accounts.empty(), "store remove");
         // Corrupt file -> error, file untouched.

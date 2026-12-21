@@ -119,6 +119,23 @@ bool validate_account(Account &account, std::string &error) {
         error = "password must be non-empty and contain no newline";
         return false;
     }
+    // Device IDs are validated only for non-emptiness sanity here: an
+    // empty value means the system default, and whether a non-empty ID
+    // exists is checked at runtime against the enumerated devices.
+    auto device_ok = [](const std::string &dev) {
+        for (unsigned char c : dev)
+            if (c <= 0x20 || c == 0x7f)
+                return false;
+        return true;
+    };
+    if (!device_ok(account.audio_source_dev)) {
+        error = "audio_source_dev must not contain whitespace";
+        return false;
+    }
+    if (!device_ok(account.audio_player_dev)) {
+        error = "audio_player_dev must not contain whitespace";
+        return false;
+    }
     if (account.auth_user.empty())
         account.auth_user = account.login;
     return true;

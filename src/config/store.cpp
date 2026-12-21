@@ -224,8 +224,14 @@ bool AccountStore::serialize(const std::vector<Account> &accounts, std::string &
            << ",\"port\":" << a.port
            << ",\"transport\":" << json_escape(a.transport)
            << ",\"auth_user\":" << json_escape(a.effective_auth_user())
-           << ",\"regint\":" << a.regint
-           << ",\"password_dpapi\":" << json_escape(blob) << '}';
+           << ",\"regint\":" << a.regint;
+        // Optional device fields: omitted when empty (the default), so
+        // files written before step 4 still load and round-trip alike.
+        if (!a.audio_source_dev.empty())
+            ss << ",\"audio_source_dev\":" << json_escape(a.audio_source_dev);
+        if (!a.audio_player_dev.empty())
+            ss << ",\"audio_player_dev\":" << json_escape(a.audio_player_dev);
+        ss << ",\"password_dpapi\":" << json_escape(blob) << '}';
     }
     ss << "]}";
     out = ss.str();
@@ -279,6 +285,10 @@ bool AccountStore::load(std::string &error) {
         if (display && display->type == JsonValue::Type::String) a.display_name = display->str;
         const JsonValue *auth = item.find("auth_user");
         if (auth && auth->type == JsonValue::Type::String) a.auth_user = auth->str;
+        const JsonValue *src_dev = item.find("audio_source_dev");
+        if (src_dev && src_dev->type == JsonValue::Type::String) a.audio_source_dev = src_dev->str;
+        const JsonValue *play_dev = item.find("audio_player_dev");
+        if (play_dev && play_dev->type == JsonValue::Type::String) a.audio_player_dev = play_dev->str;
         if (!dpapi_unprotect_base64(blob, a.password, error)) {
             error = "cannot unprotect stored password: " + error;
             return false;

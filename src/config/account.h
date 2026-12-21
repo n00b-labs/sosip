@@ -14,6 +14,8 @@ struct Account {
     std::string auth_user;         // defaults to login
     std::string password;          // in memory only; never serialized
     int regint = 3600;             // 60..3600
+    std::string audio_source_dev;  // WASAPI device ID; empty = default
+    std::string audio_player_dev;  // WASAPI device ID; empty = default
 
     std::string effective_auth_user() const {
         return auth_user.empty() ? login : auth_user;

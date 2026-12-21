@@ -6,7 +6,14 @@
 param(
     [ValidateSet('wasapi', 'ausine')]
     [string]$Audio = 'wasapi',
-    [int]$TimeoutMs = 10000
+    [int]$TimeoutMs = 10000,
+    [string]$CallerSource = '',
+    [string]$CallerPlayer = '',
+    [string]$CalleeSource = '',
+    [string]$CalleePlayer = '',
+    # Negative case: pass a bogus caller source and require the
+    # fallback warning in the caller log while the call still passes.
+    [switch]$BogusCallerSource
 )
 
 $ErrorActionPreference = 'Stop'
@@ -26,12 +33,21 @@ $CallerLog = Join-Path $LogDir "caller-$Audio-$Stamp.log"
 $CalleeErr = Join-Path $LogDir "callee-$Audio-$Stamp.err.log"
 $CallerErr = Join-Path $LogDir "caller-$Audio-$Stamp.err.log"
 
+if ($BogusCallerSource) { $CallerSource = 'bogus-id' }
+if ($Audio -eq 'ausine' -and ($CallerSource -or $CallerPlayer -or $CalleeSource -or $CalleePlayer)) {
+    Write-Host 'FAIL: device parameters require -Audio wasapi.'
+    exit 1
+}
 $calleeArgs = @('--headless', '--role', 'callee', '--port', '5061',
                 '--peer', 'sip:alice@127.0.0.1:5060',
                 '--timeout-ms', "$TimeoutMs", '--audio', $Audio)
+if ($CalleeSource) { $calleeArgs += @('--audio-source', $CalleeSource) }
+if ($CalleePlayer) { $calleeArgs += @('--audio-player', $CalleePlayer) }
 $callerArgs = @('--headless', '--role', 'caller', '--port', '5060',
                 '--peer', 'sip:bob@127.0.0.1:5061',
                 '--timeout-ms', "$TimeoutMs", '--audio', $Audio)
+if ($CallerSource) { $callerArgs += @('--audio-source', $CallerSource) }
+if ($CallerPlayer) { $callerArgs += @('--audio-player', $CallerPlayer) }
 
 $callee = $null
 $caller = $null
@@ -76,9 +92,28 @@ foreach ($log in @($CalleeLog, $CallerLog, $CalleeErr, $CallerErr)) {
     }
 }
 
-if ($caller.ExitCode -eq 0 -and $callee.ExitCode -eq 0) {
+# Assertions on the logs: exit 0 on both sides, no WASAPI GetDevice
+# failure, and RTP established on both sides. The bogus-source case
+# additionally requires the fallback warning in the caller log.
+$allLogs = @()
+foreach ($log in @($CalleeLog, $CallerLog, $CalleeErr, $CallerErr)) {
+    if (Test-Path $log) { $allLogs += Get-Content $log -Raw }
+}
+$combined = ($allLogs -join "`n")
+$failures = @()
+if ($caller.ExitCode -ne 0 -or $callee.ExitCode -ne 0) {
+    $failures += "exit codes caller=$($caller.ExitCode) callee=$($callee.ExitCode)"
+}
+if ($combined -match 'GetDevice failed') { $failures += '"GetDevice failed" found in logs' }
+if (-not ((Get-Content $CallerLog -Raw) -match 'BEVENT_CALL_RTPESTAB')) { $failures += 'caller log missing BEVENT_CALL_RTPESTAB' }
+if (-not ((Get-Content $CalleeLog -Raw) -match 'BEVENT_CALL_RTPESTAB')) { $failures += 'callee log missing BEVENT_CALL_RTPESTAB' }
+if ($BogusCallerSource -and -not ((Get-Content $CallerLog -Raw) -match 'WARNING: unknown audio device bogus-id .*falling back to default')) {
+    $failures += 'caller log missing fallback warning for bogus-id'
+}
+
+if ($failures.Count -eq 0) {
     Write-Host "PASS: loopback call with audio=$Audio succeeded."
     exit 0
 }
-Write-Host "FAIL: loopback call with audio=$Audio failed (caller=$($caller.ExitCode), callee=$($callee.ExitCode))."
+Write-Host "FAIL: loopback call with audio=$Audio failed: $($failures -join '; ')"
 exit 1

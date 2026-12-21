@@ -43,7 +43,7 @@ if(WIN32)
     target_link_libraries(sosip_core PUBLIC crypt32)
 endif()
 
-add_executable(sosip src/main.cpp src/headless.cpp src/register.cpp src/account_cli.cpp)
+add_executable(sosip src/main.cpp src/headless.cpp src/register.cpp src/account_cli.cpp src/audio/devices.cpp)
 target_include_directories(sosip PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(sosip PRIVATE sosip_core baresip re ssl crypto)
 
@@ -54,6 +54,6 @@ if(WIN32)
     # Windows libraries baresip/re/OpenSSL link against (as in baresip's
     # own CMakeLists.txt and the baresip.exe link line).
     target_link_libraries(sosip PRIVATE
-        winmm gdi32 crypt32 strmiids ole32 oleaut32
+        winmm gdi32 crypt32 strmiids ole32 oleaut32 propsys
         ws2_32 wsock32 iphlpapi qwave dbghelp advapi32)
 endif()
