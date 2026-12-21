@@ -1,0 +1,7 @@
+#!/bin/sh
+# core.hooksPath hides the hooks git-lfs installs in .git/hooks. Without this one a
+# committed LFS file stays a pointer on disk instead of its content.
+if command -v git-lfs >/dev/null 2>&1; then
+	git lfs post-commit "$@"
+fi
+exit 0

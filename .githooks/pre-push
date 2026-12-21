@@ -1,0 +1,107 @@
+#!/bin/sh
+# The last gate. rebase, cherry-pick and revert make commits with no hook at all (a revert
+# can put a removed path back), so this scans the whole range about to leave the machine:
+# every commit's TREE (not diff) and message, and an annotated tag's message.
+# Then it hands over to git-lfs, which core.hooksPath would otherwise hide.
+
+set -e
+
+command -v git >/dev/null 2>&1 || { echo "pre-push: no git." >&2; exit 1; }
+
+gv_hooks=$(cd "$(dirname "$0")" && pwd)
+cd "$(git rev-parse --show-toplevel)"
+. "$gv_hooks/_paths.sh"
+
+gv_prove "pre-push"
+gv_prove_tokens "pre-push"
+
+remote="$1"
+status=0
+
+# stdin: <local ref> <local sha> <remote ref> <remote sha>. Read once: git-lfs needs the
+# same lines below. A here-document, not a pipe: a piped loop would lose `status=1`.
+gv_refs=$(cat)
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+	[ -n "$local_sha" ] || continue
+
+	# An all-zero local sha deletes a ref: nothing is published.
+	case "$local_sha" in
+		*[!0]*) ;;
+		*) continue ;;
+	esac
+
+	# A new ref: exclude only what THIS remote has. `--not --remotes` would scan nothing
+	# once any other remote had the history; an ad-hoc URL gets the whole history.
+	case "$remote_sha" in
+		*[!0]*) range="$remote_sha..$local_sha" ;;
+		*)
+			if git config --get "remote.$remote.url" >/dev/null 2>&1; then
+				range="$local_sha --not --remotes=$remote"
+			else
+				range="$local_sha"
+			fi
+			;;
+	esac
+
+	commits=$(git rev-list $range)
+
+	# rev-list peels a tag to its commits and never reads the tag's own message.
+	tag_hits=""
+	if [ "$(git cat-file -t "$local_sha" 2>/dev/null)" = "tag" ]; then
+		tag_hits=$(gv_grep_text "$(git cat-file -p "$local_sha" | sed '1,/^$/d')")
+	fi
+
+	if [ -z "$commits" ] && [ -z "$tag_hits" ]; then
+		continue
+	fi
+
+	hits=""
+	msgs=""
+	keys=""
+	if [ -n "$commits" ]; then
+		hits=$(gv_grep_commits "$commits")
+		keys=$(gv_token_grep_commits "$commits")
+		# awk carries each `commit <sha>` header onto its body lines so a hit names its commit.
+		msgs=$(git rev-list --format=%B $range \
+			| awk '/^commit [0-9a-f]+$/ { c = substr($2, 1, 9); next } { print c ": " $0 }' \
+			| grep -iE -e "$gv_path" || true)
+	fi
+
+	if [ -n "$hits" ] || [ -n "$msgs" ] || [ -n "$tag_hits" ] || [ -n "$keys" ]; then
+		status=1
+		n=$(printf '%s\n' "$commits" | grep -c . || true)
+		echo "pre-push: $local_ref -> $remote_ref would publish a machine path or a key." >&2
+		echo "Scanned $n commit(s) in $range." >&2
+		[ -n "$hits" ] && { echo "-- a path, in a committed file (commit:file:line):" >&2; echo "$hits" >&2; }
+		[ -n "$msgs" ] && { echo "-- a path, in a commit message:" >&2; echo "$msgs" >&2; }
+		[ -n "$tag_hits" ] && { echo "-- a path, in the annotated tag's message:" >&2; echo "$tag_hits" >&2; }
+		[ -n "$keys" ] && { echo "-- something shaped like a live API key (commit:file:line):" >&2; echo "$keys" >&2; echo "   ROTATE IT: rewriting history does not unpublish a key." >&2; }
+	fi
+done <<GV_REFS
+$gv_refs
+GV_REFS
+
+if [ "$status" != "0" ]; then
+	gv_advice
+	echo >&2
+	echo "Nothing is public yet: fix the file in a new commit, or rebase the offending commits" >&2
+	echo "(git rebase -i --exec 'sh .githooks/pre-commit' <base>) before pushing." >&2
+	echo "--no-verify skips this, and it is the last chance anyone gets." >&2
+	exit 1
+fi
+
+# core.hooksPath hides the pre-push git-lfs installs in .git/hooks, and LFS objects upload
+# from nowhere else. This repository tracks nothing in LFS today, so a missing git-lfs is no
+# refusal; once .gitattributes routes a file to LFS, it becomes one.
+if command -v git-lfs >/dev/null 2>&1; then
+	git lfs pre-push "$@" <<GV_LFS
+$gv_refs
+GV_LFS
+elif grep -qs 'filter=lfs' .gitattributes; then
+	echo "pre-push: .gitattributes stores files in Git LFS, and git-lfs was not found on the" >&2
+	echo "path -- pushing now would publish pointers to objects nobody has." >&2
+	exit 2
+fi
+
+exit 0

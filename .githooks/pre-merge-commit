@@ -1,0 +1,4 @@
+#!/bin/sh
+# A merge that resolves by itself never runs pre-commit: the one commit nobody's hook saw
+# would be the one combining everybody's work. A conflicted merge ends in pre-commit.
+exec sh "$(dirname "$0")/pre-commit"

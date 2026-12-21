@@ -1,0 +1,4 @@
+#!/bin/sh
+# `git am` runs neither pre-commit nor pre-merge-commit, so a patch would land a path
+# unscanned. It fires after the patch is applied, so the scan reads the patched content.
+exec sh "$(dirname "$0")/pre-commit"

@@ -1,0 +1,7 @@
+#!/bin/sh
+# core.hooksPath hides the hooks git-lfs installs in .git/hooks. Without this one a
+# checkout can leave a pointer file where an LFS file belongs.
+if command -v git-lfs >/dev/null 2>&1; then
+	git lfs post-checkout "$@"
+fi
+exit 0

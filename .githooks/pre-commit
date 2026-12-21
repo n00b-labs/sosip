@@ -1,0 +1,65 @@
+#!/bin/sh
+# Refuses an absolute machine path, a secrets file and an API-key shape, in the index AND the
+# working tree: the index is what this commit ships, the tree what the next one will.
+
+set -e
+
+command -v git >/dev/null 2>&1 || { echo "pre-commit: no git." >&2; exit 1; }
+
+# Resolved before the cd: a relative $0 would look for _paths.sh at the repository root.
+gv_hooks=$(cd "$(dirname "$0")" && pwd)
+cd "$(git rev-parse --show-toplevel)"
+. "$gv_hooks/_paths.sh"
+
+gv_prove "pre-commit"
+gv_prove_secrets "pre-commit"
+gv_prove_tokens "pre-commit"
+
+# A scan of zero files is not a pass.
+if [ "$(git ls-files --cached --deduplicate | wc -l)" -lt 1 ]; then
+	echo "pre-commit: git listed no files -- nothing was scanned. Refusing." >&2
+	exit 1
+fi
+
+secrets=$(gv_secrets)
+if [ -n "$secrets" ]; then
+	echo "pre-commit: a secrets file is tracked -- commit refused." >&2
+	echo "$secrets" >&2
+	echo >&2
+	echo "Keys live in the environment or .env, git-ignored; only an .env.example" >&2
+	echo "is committed. Untrack it:  git rm --cached <file>" >&2
+	exit 1
+fi
+
+keys=$(gv_token_grep --cached -- .)
+keys_disk=$(gv_token_grep -- .)
+if [ -n "$keys" ] || [ -n "$keys_disk" ]; then
+	echo "pre-commit: something shaped like a live API key is published -- commit refused." >&2
+	[ -n "$keys" ] && { echo "-- staged, so THIS commit ships it:" >&2; echo "$keys" >&2; }
+	[ -n "$keys_disk" ] && { echo "-- in the working tree, so the next commit will:" >&2; echo "$keys_disk" >&2; }
+	echo >&2
+	echo "The line is not printed on purpose -- open the file at that line yourself. Keys are" >&2
+	echo "read from the environment or .env at run time. A placeholder is written <YOUR_KEY>;" >&2
+	echo "a real key must be ROTATED NOW -- deleting the line does not unpublish it." >&2
+	echo "--no-verify skips this if you are certain." >&2
+	exit 1
+fi
+
+staged=$(gv_grep --cached -- .)
+ondisk=$(gv_grep -- .)
+
+if [ -n "$staged" ] || [ -n "$ondisk" ]; then
+	echo "pre-commit: an absolute machine path is published -- commit refused." >&2
+	if [ -n "$staged" ]; then
+		echo "-- staged, so THIS commit ships it (git show :<file>):" >&2
+		echo "$staged" >&2
+	fi
+	if [ -n "$ondisk" ]; then
+		echo "-- in the working tree, so the next commit will:" >&2
+		echo "$ondisk" >&2
+	fi
+	gv_advice
+	exit 1
+fi
+
+exit 0

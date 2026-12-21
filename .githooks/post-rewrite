@@ -1,0 +1,51 @@
+#!/bin/sh
+# rebase and amend run no hook that can refuse; this one runs after the commits exist and
+# can only warn, while the rewrite is one step away from a redo. pre-push is the gate.
+# stdin: <old sha> <new sha> [extra], one line per rewritten commit.
+
+set -e
+
+gv_hooks=$(cd "$(dirname "$0")" && pwd)
+cd "$(git rev-parse --show-toplevel)"
+. "$gv_hooks/_paths.sh"
+
+# A broken pattern would make silence read as "nothing wrong".
+gv_prove "post-rewrite"
+
+new=""
+while read -r old_sha new_sha rest; do
+	[ -n "$new_sha" ] || continue
+	new="$new $new_sha"
+done
+
+[ -n "$new" ] || exit 0
+
+hits=$(gv_grep_commits "$(printf '%s\n' $new)")
+
+# The same argument-list cap as gv_grep_commits: past it git gives no warning at all.
+n=$(printf '%s\n' $new | grep -c . || true)
+if [ "$n" -le 500 ]; then
+	msgs=$(git log --no-walk=unsorted --format=%B $new \
+		| grep -iE -e "$gv_path" || true)
+else
+	msgs=""
+	for c in $new; do
+		m=$(git log -1 --format=%B "$c" | grep -iE -e "$gv_path" || true)
+		[ -n "$m" ] && msgs="$msgs
+$m"
+	done
+fi
+
+[ -z "$hits" ] && [ -z "$msgs" ] && exit 0
+
+echo >&2
+echo "post-rewrite: the commits this $1 just wrote contain an absolute machine path." >&2
+echo "This is a WARNING -- the commits exist; pre-push will refuse them." >&2
+[ -n "$hits" ] && { echo "-- in a file (commit:file:line):" >&2; echo "$hits" >&2; }
+[ -n "$msgs" ] && { echo "-- in a commit message:" >&2; echo "$msgs" >&2; }
+echo >&2
+echo "Fix it now, while it is one rebase away:" >&2
+echo "    git rebase -i --exec 'sh .githooks/pre-commit' <base>" >&2
+
+# 0 on purpose: git ignores it, and a non-zero post- hook reads as a failed rebase.
+exit 0

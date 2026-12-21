@@ -1,0 +1,3 @@
+#!/bin/sh
+# `git am` takes the message from the patch and never runs commit-msg: the same check here.
+exec sh "$(dirname "$0")/commit-msg" "$1"

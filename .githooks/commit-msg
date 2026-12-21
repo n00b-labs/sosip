@@ -1,0 +1,72 @@
+#!/bin/sh
+# A commit message is published too, and no file scan sees it. Refuses a machine path in
+# it, a subject that is not English and a subject that is not Conventional Commits.
+# Only the `commit -v` scissors block is cut: -m, -F and --cleanup=verbatim publish
+# `#` lines, so stripping comments here would pass a line that ships.
+
+set -e
+
+gv_hooks=$(cd "$(dirname "$0")" && pwd)
+cd "$(git rev-parse --show-toplevel)"
+. "$gv_hooks/_paths.sh"
+
+gv_prove "commit-msg"
+gv_prove_subject "commit-msg"
+gv_prove_conv "commit-msg"
+
+msg=$(sed '/^#.*>8/,$d' "$1")
+hits=$(gv_grep_text "$msg")
+
+if [ -n "$hits" ]; then
+	echo "commit-msg: an absolute machine path is in the commit message -- commit refused." >&2
+	echo "$hits" >&2
+	gv_advice
+	exit 1
+fi
+
+# The subject only: a body may quote a log line or an error verbatim.
+subject=$(printf '%s\n' "$msg" | sed -n '1p')
+share=$(gv_cyr_share "$subject")
+
+if [ "$share" -gt "$gv_cyr_max" ]; then
+	echo "commit-msg: the commit message is not English -- commit refused." >&2
+	echo "The subject line is $share% Cyrillic, and the limit is $gv_cyr_max%:" >&2
+	echo "    $subject" >&2
+	echo >&2
+	echo "Commit subjects are English. Text inside \"...\", '...' or backticks is not" >&2
+	echo "counted, so a subject naming a quoted string passes. --no-verify skips this." >&2
+	exit 1
+fi
+
+# git writes these itself.
+case "$subject" in
+	"Merge "*|"Revert "*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
+esac
+
+conv_example() {
+	echo >&2
+	echo "Conventional Commits 1.0.0 -- <type>[(scope)][!]: <description>" >&2
+	echo "    feat(pipeline): stream the first frame before the audio ends" >&2
+	echo "    fix(asr): keep the partial when the VAD cuts early" >&2
+	echo "    refactor!: read the vendor root from the environment" >&2
+	echo "Types: build chore ci docs feat fix perf refactor revert style test." >&2
+	echo "--no-verify skips this if you are certain." >&2
+}
+
+if ! printf '%s\n' "$subject" | grep -qE "$gv_conv_shape"; then
+	echo "commit-msg: the subject has no type -- commit refused." >&2
+	echo "    $subject" >&2
+	echo "A subject opens with a type and a colon, not with the change itself." >&2
+	conv_example
+	exit 1
+fi
+
+if ! printf '%s\n' "$subject" | grep -qE "$gv_conv_full"; then
+	bad=$(printf '%s\n' "$subject" | sed -E 's/^([A-Za-z]+).*/\1/')
+	echo "commit-msg: \"$bad\" is not a commit type -- commit refused." >&2
+	echo "    $subject" >&2
+	conv_example
+	exit 1
+fi
+
+exit 0
