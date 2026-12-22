@@ -4,11 +4,23 @@ dist/
 node_modules/
 .venv/
 __pycache__/
+.pytest_cache/
 .dev/
 .env
+.env.*
+!.env.example
 *.log
-.cocoindex_code/*
-!.cocoindex_code/settings.yml
-# Local agent setup: OpenCode files and the MCP client config
+.cocoindex_code/
+# Local tools and notes of the people working here, never published
+.claude/
+.codebase-memory/
 .opencode/
+.vscode/
+.idea/
 .mcp.json
+.cbmignore
+.rgignore
+/AGENTS.md
+/CLAUDE.md
+CLAUDE.local.md
+/PLAN.md
