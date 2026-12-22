@@ -672,7 +672,7 @@ void toggle_popup(UiState &ui, Popup kind) {
         for (const auto &a : ui.store.accounts)
             labels.push_back(account_popup_label(a));
         if (labels.empty()) {
-            add_log(ui, "No accounts yet: add one on the Account tab");
+            add_log(ui, "No accounts yet: add one on the Settings tab");
             return;
         }
         build_popup(ui, Popup::Accounts, kIdAcctPopup, labels, ui.selected_account);
@@ -2387,7 +2387,7 @@ void bridge_refresh(UiState &ui) {
         if (!ui.registered && !ui.status_text.empty())
             detail += " - " + ui.status_text;
     } else {
-        detail = ui.status_text.empty() ? "Add an account on the Account tab" : ui.status_text;
+        detail = ui.status_text.empty() ? "Add an account on the Settings tab" : ui.status_text;
     }
     set_text(ui, kIdStatusDetail, detail);
 
