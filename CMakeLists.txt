@@ -83,6 +83,7 @@ add_executable(sosip src/main.cpp src/headless.cpp src/register.cpp src/call.cpp
     src/ui/control.cpp
     src/ui/http_util.cpp
     src/ui/mcp_server.cpp
+    src/ui/tray.cpp
     ${SOSIP_ICON_RC})
 target_include_directories(sosip PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(sosip PRIVATE sosip_core baresip re ssl crypto)

@@ -2,6 +2,7 @@
 
 #include "ui/bridge.h"
 #include "ui/control.h"
+#include "ui/tray.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -233,6 +234,8 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
                      SWP_NOZORDER | SWP_NOACTIVATE);
         return 0;
     }
+    if (ui && tray_message(*ui, hwnd, msg, wparam, lparam))
+        return 0;
     if (ui && ui->context) {
         // false = the context consumed the input message.
         if (!RmlWin32::WindowProcedure(ui->context, g_text_input_method_editor, hwnd, msg, wparam,
@@ -248,6 +251,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         return 0;
     }
     if (msg == WM_DESTROY) {
+        tray_remove(hwnd);
         PostQuitMessage(0);
         return 0;
     }
@@ -260,10 +264,8 @@ HANDLE claim_single_instance() {
     HANDLE mutex = CreateMutexW(nullptr, FALSE, kInstanceMutex);
     if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
         CloseHandle(mutex);
-        if (HWND other = FindWindowW(kWindowClass, nullptr)) {
-            ShowWindow(other, IsIconic(other) ? SW_RESTORE : SW_SHOW);
-            SetForegroundWindow(other);
-        }
+        if (HWND other = FindWindowW(kWindowClass, nullptr))
+            show_window(other); // also out of the tray
         std::fprintf(stderr, "sosip: another sosip window is already running\n");
         return nullptr;
     }
@@ -420,6 +422,9 @@ int run_window() {
         bridge_select_startup_account(ui);
     res.control_started = control_start(ui, hwnd);
     bridge_mcp_start(ui);
+    tray_add(hwnd);
+    if (ui.settings.settings.always_on_top)
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 
     MSG msg{};
     bool running = true;
@@ -440,7 +445,13 @@ int run_window() {
 
         control_process(ui);
         bridge_mcp_tick(ui);
+        tray_tick(ui, hwnd);
 
+        // Hidden in the tray: calls and commands go on, nothing is drawn.
+        if (!IsWindowVisible(hwnd)) {
+            control_fail_pending_capture("the window is hidden in the tray");
+            continue;
+        }
         // Minimised: nothing to draw, and a 0x0 swap chain must not be made.
         RECT rect{};
         GetClientRect(hwnd, &rect);

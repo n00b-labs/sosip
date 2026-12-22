@@ -892,15 +892,19 @@ int main() {
                   loaded.settings.active_account == "acc-1",
               "settings: round-trip");
         { std::ofstream out(path, std::ios::binary | std::ios::trunc);
-          out << "{\"version\":1,\"dnd\":\"yes\",\"auto_answer\":true,\"future\":{\"x\":[1]}}"; }
+          out << "{\"version\":1,\"dnd\":\"yes\",\"auto_answer\":true,\"always_on_top\":true,\"future\":{\"x\":[1]}}"; }
         sosip::SettingsStore odd(path);
-        check(odd.load(err) && !odd.settings.dnd && odd.settings.auto_answer && odd.warnings.size() == 1,
+        check(odd.load(err) && !odd.settings.dnd && odd.settings.auto_answer &&
+                  odd.settings.always_on_top && odd.warnings.size() == 1,
               "settings: a wrong type keeps its default, with a warning");
         check(odd.save(err), "settings: save next to an unknown key");
         std::ifstream in(path, std::ios::binary);
         const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         in.close();
         check(text.find("\"future\":{\"x\":[1]}") != std::string::npos, "settings: unknown keys kept");
+        check(text.find("\"always_on_top\":true") != std::string::npos &&
+                  text.find("always_on_top") == text.rfind("always_on_top"),
+              "settings: always_on_top written once");
         { std::ofstream out(path, std::ios::binary | std::ios::trunc); out << "{oops"; }
         sosip::SettingsStore bad(path);
         check(!bad.load(err) && !bad.save(err), "settings: a corrupt file is not overwritten");
