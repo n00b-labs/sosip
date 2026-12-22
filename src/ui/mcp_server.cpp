@@ -48,7 +48,7 @@ struct McpServer {
 McpServer g_mcp;
 
 std::string version_text() {
-    return std::string("sosip ") + SOSIP_VERSION + ", baresip " + baresip_version();
+    return std::string("sosip ") + SOSIP_VERSION_LINE + ", baresip " + baresip_version();
 }
 
 // Tools run the window's commands on the UI thread.

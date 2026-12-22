@@ -72,10 +72,10 @@ def test_get_status_with_exe(layout, monkeypatch):
     repo, _ = layout
     exe = repo / "build" / "sosip.exe"
     monkeypatch.setattr(locate, "sosip_exe", lambda: exe)
-    monkeypatch.setattr(cli, "run", lambda args, timeout=60: cli.Result(0, "sosip 0.1.0\nbaresip 4\nmore\n"))
+    monkeypatch.setattr(cli, "run", lambda args, timeout=60: cli.Result(0, "sosip 0.1.0 (abc1234)\nbaresip 4\nmore\n"))
     monkeypatch.setattr(app, "running", lambda: False)
     s = anyio.run(server.call, server._status)
-    assert s.exe == str(exe) and s.version == "sosip 0.1.0\nbaresip 4"
+    assert s.exe == str(exe) and s.version == "sosip 0.1.0 (abc1234)\nbaresip 4"
     assert not s.window_running and any("no sosip window" in p for p in s.problems)
 
 

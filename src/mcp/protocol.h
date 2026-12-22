@@ -50,7 +50,7 @@ struct HttpReply {
 struct ServerConfig {
     bool require_token = false;
     std::string token;
-    std::string version; // "sosip 0.1.0 / baresip 4.1.0", for serverInfo and get_status
+    std::string version; // "sosip 0.1.0 (abc1234), baresip 4.14.0", for serverInfo and get_status
 };
 
 // What the tools need from the window.

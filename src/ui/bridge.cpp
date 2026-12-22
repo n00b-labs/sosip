@@ -5,6 +5,7 @@
 #include "mcp/protocol.h"
 #include "support/rotating_log.h"
 #include "support/text.h"
+#include "support/version.h"
 #include "ui/mcp_server.h"
 
 using namespace ui;
@@ -2600,6 +2601,7 @@ bool bridge_init(UiState &ui) {
         std::fprintf(stderr, "error: failed to load RML document %s\n", ui.document_path.c_str());
         return false;
     }
+    set_text(ui, "app_version", "sosip " SOSIP_VERSION_LINE);
     ui.doc->Show();
     auto *ui_listener = new UiListener();
     ui_listener->ui = &ui;

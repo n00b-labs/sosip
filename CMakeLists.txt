@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
-project(sosip CXX)
+# The version of everything here. sosip-mcp has its own copy, checked below.
+project(sosip VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -7,6 +8,15 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+endif()
+
+# pyproject.toml cannot read the version from here: refuse to build when the
+# two differ.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS mcp/pyproject.toml)
+file(STRINGS mcp/pyproject.toml SOSIP_MCP_VERSION REGEX "^version = ")
+if(NOT SOSIP_MCP_VERSION STREQUAL "version = \"${PROJECT_VERSION}\"")
+    message(FATAL_ERROR "mcp/pyproject.toml has '${SOSIP_MCP_VERSION}', "
+        "CMakeLists.txt has ${PROJECT_VERSION}: write the same version in both.")
 endif()
 
 # Prebuilt third_party libraries, built by build.ps1 (re, then baresip).
@@ -73,8 +83,20 @@ if(WIN32)
     target_link_libraries(sosip_core PUBLIC crypt32)
 endif()
 
+# support/version.h, checked on every build (cmake/version.cmake).
+find_package(Git QUIET)
+set(SOSIP_VERSION_H "${CMAKE_CURRENT_BINARY_DIR}/generated/support/version.h")
+add_custom_target(sosip_version
+    COMMAND ${CMAKE_COMMAND}
+        "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}" "-DOUTPUT=${SOSIP_VERSION_H}"
+        "-DPROJECT_VERSION=${PROJECT_VERSION}" "-DGIT=${GIT_EXECUTABLE}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/version.cmake"
+    BYPRODUCTS "${SOSIP_VERSION_H}"
+    COMMENT "Checking the version and the commit")
+
 if(WIN32)
-    set(SOSIP_ICON_RC "${CMAKE_CURRENT_SOURCE_DIR}/src/icon.rc")
+    set(SOSIP_RC "${CMAKE_CURRENT_SOURCE_DIR}/src/sosip.rc")
+    set_source_files_properties("${SOSIP_RC}" PROPERTIES OBJECT_DEPENDS "${SOSIP_VERSION_H}")
 endif()
 add_executable(sosip src/main.cpp src/headless.cpp src/register.cpp src/call.cpp src/account_cli.cpp src/audio/devices.cpp src/audio/volume.cpp
     src/sip/engine.cpp
@@ -86,8 +108,9 @@ add_executable(sosip src/main.cpp src/headless.cpp src/register.cpp src/call.cpp
     src/ui/http_util.cpp
     src/ui/mcp_server.cpp
     src/ui/tray.cpp
-    ${SOSIP_ICON_RC})
-target_include_directories(sosip PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    ${SOSIP_RC})
+add_dependencies(sosip sosip_version)
+target_include_directories(sosip PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(sosip PRIVATE sosip_core baresip re ssl crypto)
 # UI assets are loaded at runtime from <exe_dir>/assets/ui. A target of its
 # own, run on every build: a POST_BUILD step would skip asset-only changes,

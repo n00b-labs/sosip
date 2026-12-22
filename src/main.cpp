@@ -46,6 +46,6 @@ int main(int argc, char *argv[]) {
     // baresip_version() returns the BARESIP_VERSION macro and needs no
     // baresip/re initialisation, so the --version path only proves build
     // and linking. No SIP, no devices, no listeners.
-    std::printf("sosip %s\nbaresip %s\n", SOSIP_VERSION, baresip_version());
+    std::printf("sosip %s\nbaresip %s\n", SOSIP_VERSION_LINE, baresip_version());
     return 0;
 }

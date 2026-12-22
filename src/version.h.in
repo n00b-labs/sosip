@@ -1,0 +1,8 @@
+// Generated from src/version.h.in on every build (cmake/version.cmake). The
+// version is written in one place: project(sosip VERSION ...) in CMakeLists.txt.
+#pragma once
+
+#define SOSIP_VERSION "@PROJECT_VERSION@"
+#define SOSIP_VERSION_NUMBERS @SOSIP_VERSION_NUMBERS@ // for sosip.rc
+#define SOSIP_COMMIT "@SOSIP_COMMIT@" // short hash, "-dirty" with changes, "unknown" outside git
+#define SOSIP_VERSION_LINE SOSIP_VERSION " (" SOSIP_COMMIT ")"

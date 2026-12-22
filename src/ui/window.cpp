@@ -335,7 +335,7 @@ int run_window() {
     wc.lpfnWndProc = wnd_proc;
     wc.hInstance = res.instance;
     wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(IDC_ARROW));
-    wc.hIcon = LoadIconW(res.instance, L"IDI_APPICON"); // src/icon.rc
+    wc.hIcon = LoadIconW(res.instance, L"IDI_APPICON"); // src/sosip.rc
     wc.hIconSm = static_cast<HICON>(LoadImageW(res.instance, L"IDI_APPICON", IMAGE_ICON,
                                                GetSystemMetrics(SM_CXSMICON),
                                                GetSystemMetrics(SM_CYSMICON), 0));

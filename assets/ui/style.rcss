@@ -1504,9 +1504,17 @@ input.checkbox.switch:checked
 	color: #5b549c;
 }
 
+/* The MCP note on the left, the version on the right. */
 .mcp-note
 {
+	display: flex;
+	justify-content: space-between;
 	margin-top: 8dp;
+}
+
+.mcp-note span
+{
+	display: block;
 }
 
 /* ------------------------------------------------------------- logs page */
