@@ -782,8 +782,9 @@ class CallResult(BaseModel):
     next: str
 
 
-# sip:<user>@<host>[:<port>][;params]: exactly one '@', no password, no headers.
-_PEER = re.compile(r"sip:(?P<user>[^@:;?\s]+)@(?P<host>[^@:;?\s]+)(?::(?P<port>\d{1,5}))?(?P<params>;[^@?\s]*)?")
+# sip:<user>@<host>[:<port>][;params]: exactly one '@', no password, no headers, and
+# nothing that starts a second address (<>",).
+_PEER = re.compile(r'''sip:(?P<user>[^@:;?\s<>",]+)@(?P<host>[^@:;?\s<>",]+)(?::(?P<port>\d{1,5}))?(?P<params>;[^@?\s<>",]*)?''')
 
 
 def _check_range(name: str, value: int, low: int, high: int) -> None:
@@ -799,6 +800,8 @@ def _headless_call(account_id: str, peer: str, listen_port: int, timeout_ms: int
     m = _PEER.fullmatch(peer)
     if m is None or (m["port"] and not 1 <= int(m["port"]) <= 65535):
         raise app.SosipError(f"peer {peer!r} is not sip:<user>@<host>[:<port>][;params].", peer_form)
+    if not allow_external and "maddr" in (m["params"] or "").lower():
+        raise app.SosipError(f"peer {peer!r} names another host in maddr and allow_external is false.", peer_form)
     if not allow_external and m["host"] != "127.0.0.1":
         raise app.SosipError(f"peer host {m['host']} is not 127.0.0.1 and allow_external is false.",
                              "loopback only by default; set allow_external=true only when the user asked for this call")

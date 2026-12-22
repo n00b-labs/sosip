@@ -14,6 +14,8 @@
 #include "ui/bridge.h"
 #include "support/json.h"
 
+#include <atomic>
+
 struct ID3D11Device;
 struct ID3D11DeviceContext;
 struct IDXGISwapChain;
@@ -27,9 +29,11 @@ void control_process(UiState &ui);
 // Run one command (as the control channel names them: status, press,
 // screenshot, ...) on the UI thread and wait for its reply, up to 30 s.
 // Any thread but the UI thread; the in-app MCP server's tools use it, so
-// both servers share one command executor. status: 200, 400 (refused,
+// both servers share one command executor. It gives up early when *cancel
+// becomes true (the calling server is being stopped). status: 200, 400 (refused,
 // body {"ok":false,"error","fix"}), 503 (closing) or 504 (timed out).
-void control_run(const std::string &command, const sosip::json::Value &args, int &status, std::string &body);
+void control_run(const std::string &command, const sosip::json::Value &args, int &status, std::string &body,
+                 const std::atomic<bool> *cancel = nullptr);
 
 // Fail a pending screenshot when no frame can be rendered (minimised
 // window, no render target), instead of letting it time out.

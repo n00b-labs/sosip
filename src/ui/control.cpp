@@ -10,7 +10,6 @@
 #include <cctype>
 #include <algorithm>
 #include <chrono>
-#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -18,7 +17,6 @@
 #include <fstream>
 #include <memory>
 #include <mutex>
-#include <queue>
 #include <thread>
 #include <vector>
 
@@ -29,6 +27,8 @@
 
 #include "core/call_state.h"
 #include "support/json.h"
+#include "support/text.h"
+#include "ui/command_queue.h"
 #include "ui/http_util.h"
 
 #pragma comment(lib, "ws2_32.lib")
@@ -44,19 +44,12 @@ constexpr DWORD kReceiveTimeoutMs = 5000;   // a client must send its request wi
 constexpr std::size_t kMaxHeaderBytes = 16 * 1024;
 constexpr std::size_t kMaxBodyBytes = 64 * 1024;
 
-struct Request {
-    std::string command;
-    json::Value args; // object; empty object when absent
-    int status = 200;
-    std::string body = "{}";
-    bool done = false;
-};
-using RequestPtr = std::shared_ptr<Request>;
+using Request = ControlRequest;
+using RequestPtr = ControlRequestPtr;
 
 struct ControlState {
-    std::mutex mutex;
-    std::condition_variable cv;
-    std::queue<RequestPtr> pending;          // guarded by mutex
+    CommandQueue queue;
+    std::mutex mutex;                        // guards the pending screenshot
     RequestPtr pending_screenshot;           // guarded by mutex
     std::string pending_screenshot_path;     // guarded by mutex
     std::atomic<bool> stop_requested{false};
@@ -74,13 +67,7 @@ std::string error_body(const std::string &error, const std::string &fix) {
 }
 
 void reply(const RequestPtr &request, int status, std::string body) {
-    {
-        std::lock_guard<std::mutex> lock(g_control.mutex);
-        request->status = status;
-        request->body = std::move(body);
-        request->done = true;
-    }
-    g_control.cv.notify_all();
+    g_control.queue.reply(request, status, std::move(body));
 }
 
 void reply_error(const RequestPtr &request, const std::string &error, const std::string &fix) {
@@ -136,7 +123,7 @@ void png_chunk(std::ofstream &out, const char *type, const unsigned char *data, 
 // back buffer's alpha is whatever the renderer left there.
 bool write_png_rgba(const std::string &path, int w, int h,
                     const std::vector<unsigned char> &pixels) {
-    std::ofstream out(std::filesystem::path(std::u8string(path.begin(), path.end())),
+    std::ofstream out(sosip::path_from_utf8(path),
                       std::ios::binary); // the path arrives as UTF-8 JSON
     if (!out)
         return false;
@@ -822,6 +809,7 @@ bool control_start(UiState &ui, HWND hwnd) {
     }
     g_control.control_file = dir / "control.json";
     g_control.stop_requested = false;
+    g_control.queue.start();
     g_control.thread = std::thread(server_loop);
     return true;
 }
@@ -829,53 +817,46 @@ bool control_start(UiState &ui, HWND hwnd) {
 void control_stop(UiState &ui) {
     (void)ui;
     g_control.stop_requested = true;
-    g_control.cv.notify_all();
+    g_control.queue.stop();
     if (g_control.thread.joinable())
         g_control.thread.join();
     std::lock_guard<std::mutex> lock(g_control.mutex);
-    while (!g_control.pending.empty())
-        g_control.pending.pop();
     g_control.pending_screenshot.reset();
 }
 
-void control_run(const std::string &command, const sosip::json::Value &args, int &status, std::string &body) {
+void control_run(const std::string &command, const sosip::json::Value &args, int &status, std::string &body,
+                 const std::atomic<bool> *cancel) {
     auto request = std::make_shared<Request>();
     request->command = command;
     request->args = args;
     if (request->args.type != json::Value::Type::Object)
         request->args.type = json::Value::Type::Object;
-    {
-        std::lock_guard<std::mutex> lock(g_control.mutex);
-        g_control.pending.push(request);
-    }
+    g_control.queue.push(request);
     if (g_control.hwnd)
         PostMessageW(g_control.hwnd, WM_NULL, 0, 0); // wake the UI loop now
-    std::unique_lock<std::mutex> lock(g_control.mutex);
-    g_control.cv.wait_for(lock, std::chrono::seconds(kReplyTimeoutSec), [&] {
-        return request->done || g_control.stop_requested.load();
-    });
-    if (request->done) {
+    switch (g_control.queue.wait(request, std::chrono::seconds(kReplyTimeoutSec), cancel)) {
+    case CommandQueue::Outcome::Done:
         status = request->status;
         body = request->body;
-    } else if (g_control.stop_requested.load()) {
+        break;
+    case CommandQueue::Outcome::Stopped:
         status = 503;
-        body = error_body("the window is closing", "app_status again later");
-    } else {
+        body = error_body("the window or the server is closing", "app_status again later");
+        break;
+    case CommandQueue::Outcome::TimedOut:
         status = 504;
         body = error_body("control request timed out", "try again; app_log shows what the window is doing");
+        break;
     }
 }
 
 void control_process(UiState &ui) {
-    std::queue<RequestPtr> batch;
-    {
-        std::lock_guard<std::mutex> lock(g_control.mutex);
-        batch.swap(g_control.pending);
-    }
-    while (!batch.empty()) {
-        RequestPtr request = std::move(batch.front());
-        batch.pop();
-        execute(request, ui); // screenshot defers its reply to control_capture_pending
+    while (RequestPtr request = g_control.queue.take()) {
+        try {
+            execute(request, ui); // screenshot defers its reply to control_capture_pending
+        } catch (const std::exception &e) {
+            reply_error(request, std::string("internal error: ") + e.what(), "app_log may say more");
+        }
     }
 }
 
@@ -903,6 +884,8 @@ void control_capture_pending(ID3D11Device *device, ID3D11DeviceContext *context,
         path = std::move(g_control.pending_screenshot_path);
         g_control.pending_screenshot_path.clear();
     }
+    if (g_control.queue.abandoned(request))
+        return; // told that it failed: no file may appear now
     const std::string error = capture_dx11_png(device, context, swap_chain, path);
     if (error.empty())
         reply(request, 200, "{\"ok\":true,\"path\":" + json::quote(path) + "}");

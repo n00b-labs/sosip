@@ -1,5 +1,6 @@
 #include "core/recording.h"
 
+#include <cerrno>
 #include <cstring>
 #include <ctime>
 
@@ -14,7 +15,7 @@ std::string recording_file_name(long long unix_time, std::string_view number) {
     std::string part;
     for (const char c : number.substr(0, 64)) {
         const unsigned char u = static_cast<unsigned char>(c);
-        part += (u < 0x20 || std::strchr("\\/:*?\"<>|", c)) ? '_' : c;
+        part += (u < 0x20 || u >= 0x7f || std::strchr("\\/:*?\"<>|", c)) ? '_' : c;
     }
     // Windows strips trailing dots and spaces from names.
     while (!part.empty() && (part.back() == '.' || part.back() == ' '))
@@ -22,6 +23,24 @@ std::string recording_file_name(long long unix_time, std::string_view number) {
     if (part.empty())
         part = "call";
     return std::string(stamp) + "_" + part + ".wav";
+}
+
+std::FILE *create_new_file(std::filesystem::path &path) {
+    const std::filesystem::path wanted = path;
+    for (int n = 1; n <= 1000; ++n) {
+        if (n > 1) {
+            path = wanted.parent_path() / wanted.stem();
+            path += "_" + std::to_string(n);
+            path += wanted.extension();
+        }
+        errno = 0;
+        if (std::FILE *file = _wfopen(path.c_str(), L"wbx"))
+            return file;
+        if (errno != EEXIST)
+            break;
+    }
+    path = wanted;
+    return nullptr;
 }
 
 std::string wav_header(std::uint32_t sample_rate, std::uint16_t channels, std::uint32_t data_bytes) {

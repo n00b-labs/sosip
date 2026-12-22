@@ -6,7 +6,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <deque>
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -14,9 +16,15 @@
 namespace sosip {
 
 // "2026-12-22_14-05-09_<number>.wav" in local time; characters Windows
-// does not allow in a file name (and control characters) become '_', the
-// number part is cut to 64 characters, and an empty one is "call".
+// does not allow in a file name, control characters and everything outside ASCII
+// become '_' (the number comes from the network), the number part is cut
+// to 64 characters, and an empty one is "call".
 std::string recording_file_name(long long unix_time, std::string_view number);
+
+// Create a file for writing without ever replacing one: when path is
+// taken, "name_2.wav", "name_3.wav", ... is tried, and path is set to the
+// name used. Null when nothing could be created.
+std::FILE *create_new_file(std::filesystem::path &path);
 
 // The 44-byte header of a PCM 16-bit WAV file with data_bytes of samples.
 std::string wav_header(std::uint32_t sample_rate, std::uint16_t channels, std::uint32_t data_bytes);

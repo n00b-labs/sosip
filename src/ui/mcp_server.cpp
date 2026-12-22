@@ -5,6 +5,7 @@
 #include "ui/mcp_server.h"
 
 #include "mcp/protocol.h"
+#include "support/text.h"
 #include "support/version.h"
 #include "ui/control.h"
 #include "ui/http_util.h"
@@ -46,16 +47,6 @@ struct McpServer {
 
 McpServer g_mcp;
 
-// UTF-8 text <-> filesystem paths (C++20: u8string is std::u8string).
-std::filesystem::path path_from_utf8(const std::string &text) {
-    return std::filesystem::path(std::u8string(text.begin(), text.end()));
-}
-
-std::string utf8_of(const std::filesystem::path &path) {
-    const std::u8string u = path.u8string();
-    return std::string(u.begin(), u.end());
-}
-
 std::string version_text() {
     return std::string("sosip ") + SOSIP_VERSION + ", baresip " + baresip_version();
 }
@@ -64,11 +55,11 @@ std::string version_text() {
 class WindowBackend : public sosip::mcp::Backend {
 public:
     void run(const std::string &command, const json::Value &args, int &status, std::string &body) override {
-        control_run(command, args, status, body);
+        control_run(command, args, status, body, &g_mcp.stop);
     }
 
     bool screenshot(const std::string &path, std::string &png, std::string &error) override {
-        std::filesystem::path target = path_from_utf8(path);
+        std::filesystem::path target = sosip::path_from_utf8(path);
         const bool keep = !path.empty();
         std::error_code ec;
         if (keep) {
@@ -77,7 +68,7 @@ public:
                 return false;
             }
             if (!std::filesystem::is_directory(target.parent_path(), ec)) {
-                error = "the folder " + utf8_of(target.parent_path()) +
+                error = "the folder " + sosip::path_to_utf8(target.parent_path()) +
                         " does not exist.\nFix: make it first, or leave path empty.";
                 return false;
             }
@@ -89,11 +80,11 @@ public:
         args.type = json::Value::Type::Object;
         json::Value p;
         p.type = json::Value::Type::String;
-        p.str = utf8_of(target);
+        p.str = sosip::path_to_utf8(target);
         args.object.emplace_back("path", std::move(p));
         int status = 0;
         std::string body;
-        control_run("screenshot", args, status, body);
+        control_run("screenshot", args, status, body, &g_mcp.stop);
         if (status != 200) {
             json::Value reply;
             std::string parse_error, text, fix;
@@ -135,6 +126,12 @@ void handle_client(SOCKET sock) {
     case HttpReadResult::Bad: http_send_reply(sock, 400, "", ""); return;
     case HttpReadResult::Closed: return;
     }
+    // Busy only from here on: a client that connects and says nothing must
+    // not put off a restart or a stop.
+    struct Busy {
+        Busy() { ++g_mcp.busy; }
+        ~Busy() { --g_mcp.busy; }
+    } busy;
     sosip::mcp::HttpRequest request;
     request.method = message.method;
     request.path = message.path;
@@ -163,10 +160,8 @@ void server_loop(SOCKET listen_socket) {
         SOCKET client = accept(listen_socket, nullptr, nullptr);
         if (client == INVALID_SOCKET)
             continue;
-        ++g_mcp.busy;
         handle_client(client);
         closesocket(client);
-        --g_mcp.busy;
     }
 }
 

@@ -4,6 +4,7 @@
 #include "config/store.h"
 #include "sip/call_recorder.h"
 #include "sip/runtime.h"
+#include "support/text.h"
 
 #include <cstdio>
 #include <cstring>
@@ -32,6 +33,9 @@ struct EngineState {
     HWND h_ui = nullptr;
     struct mqueue *mq = nullptr;
     struct ua *current_ua = nullptr;
+    struct ua *direct_ua = nullptr;   // the same account without its password, see call_ua()
+    Account account;                  // the account of current_ua
+    bool incoming_from_server = false; // origin of the INVITE being accepted
     struct call *current_call = nullptr;
     bool bevent_registered = false;
     bool closing_local = false; // inside ua_hangup called by this engine
@@ -60,7 +64,7 @@ void post_recording_stopped(EngineState *st) {
     EngineEvent e;
     e.type = EngineEventType::RecordingChanged;
     e.recording = false;
-    e.text = saved.string();
+    e.text = path_to_utf8(saved);
     e.seconds = seconds;
     post_event(st, std::move(e));
 }
@@ -99,9 +103,9 @@ EngineEvent peer_event(EngineEventType type, const struct call *call) {
     e.type = type;
     if (call) {
         if (const char *uri = call_peeruri(call))
-            e.peer_uri = uri;
+            e.peer_uri = clean_line(uri, kMaxPeerText);
         if (const char *name = call_peername(call))
-            e.peer_name = name;
+            e.peer_name = clean_line(name, kMaxPeerText);
     }
     return e;
 }
@@ -114,6 +118,22 @@ bool is_current(const EngineState *st, const struct call *call) {
     return call && (!st->current_call || call == st->current_call);
 }
 
+// True when the request came from the address that answered our REGISTER.
+// SIP is open on every interface, so anyone who can reach the port may
+// send an INVITE. baresip makes this check itself with filter_registrar,
+// but then refuses every other call and closes the TCP listener; here it
+// is only asked, with the filter on for the length of the question.
+bool from_registrar(const struct ua *ua, const struct sip_msg *msg) {
+    struct config *cfg = conf_config();
+    if (!cfg)
+        return false;
+    const uint32_t saved = cfg->sip.reg_filt;
+    cfg->sip.reg_filt = ~uint32_t{0};
+    const bool known = ua_req_check_origin(ua, msg);
+    cfg->sip.reg_filt = saved;
+    return known;
+}
+
 void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
     auto *st = static_cast<EngineState *>(arg);
     switch (ev) {
@@ -124,14 +144,16 @@ void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
             // baresip's menu module does (modules/menu/menu.c).
             (void)sip_treply(NULL, uag_sip(), msg, 480, "Temporarily Unavailable");
             EngineEvent e = simple_event(EngineEventType::IncomingRefused);
-            e.peer_uri = pl_string(msg->from.auri);
-            e.peer_name = pl_string(msg->from.dname);
+            e.peer_uri = clean_line(pl_string(msg->from.auri), kMaxPeerText);
+            e.peer_name = clean_line(pl_string(msg->from.dname), kMaxPeerText);
             e.text = "Do not disturb (480 Temporarily Unavailable)";
             post_event(st, std::move(e));
             break;
         }
-        if (st->current_ua && msg)
+        if (st->current_ua && msg) {
+            st->incoming_from_server = from_registrar(st->current_ua, msg);
             (void)ua_accept(st->current_ua, msg);
+        }
         break;
     }
     case BEVENT_CALL_INCOMING: {
@@ -139,7 +161,9 @@ void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
         if (!call || st->current_call)
             break;
         st->current_call = call;
-        post_event(st, peer_event(EngineEventType::IncomingCall, call));
+        EngineEvent e = peer_event(EngineEventType::IncomingCall, call);
+        e.from_server = st->incoming_from_server;
+        post_event(st, std::move(e));
         break;
     }
     case BEVENT_CALL_OUTGOING:
@@ -212,7 +236,14 @@ void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
     }
 }
 
+void drop_direct_ua(EngineState *st) {
+    if (st->direct_ua)
+        ua_destroy(st->direct_ua);
+    st->direct_ua = nullptr;
+}
+
 void drop_ua(EngineState *st) {
+    drop_direct_ua(st);
     if (!st->current_ua)
         return;
     ua_stop_register(st->current_ua);
@@ -225,6 +256,43 @@ void post_unregistered(EngineState *st) {
     e.registered = false;
     e.registering = false;
     post_event(st, std::move(e));
+}
+
+std::string account_aor(const Account &account, int regint) {
+    std::string aor = "<sip:" + account.login + "@" + account.server + ":" +
+                      std::to_string(account.port);
+    if (account.transport == "tcp")
+        aor += ";transport=tcp";
+    return aor + ">;audio_source=wasapi,default;audio_player=wasapi,default;regint=" +
+           std::to_string(regint) + ";audio_codecs=pcma,pcmu";
+}
+
+void set_devices(struct account *acc, const Account &account) {
+    if (!account.audio_source_dev.empty())
+        (void)account_set_ausrc_dev(acc, account.audio_source_dev.c_str());
+    if (!account.audio_player_dev.empty())
+        (void)account_set_auplay_dev(acc, account.audio_player_dev.c_str());
+}
+
+// The user agent to call uri with. baresip answers an authentication
+// request from any host with the account's password (account_auth ignores
+// the realm), so a call that does not go to the account's server is made
+// by a twin of the account that has no password and never registers.
+struct ua *call_ua(EngineState *st, const std::string &uri) {
+    struct pl pl;
+    pl_set_str(&pl, uri.c_str());
+    struct sip_addr addr;
+    if (!sip_addr_decode(&addr, &pl) &&
+        may_use_credentials(pl_string(addr.uri.host), pl_string(addr.uri.params), st->account))
+        return st->current_ua;
+    drop_direct_ua(st); // made anew: the devices may have changed
+    if (ua_alloc(&st->direct_ua, account_aor(st->account, 0).c_str()) || !st->direct_ua)
+        return nullptr;
+    if (struct account *acc = ua_account(st->direct_ua)) {
+        set_devices(acc, st->account);
+        (void)account_set_auth_pass(acc, "");
+    }
+    return st->direct_ua;
 }
 
 void select_account(EngineState *st, const std::string &account_id) {
@@ -248,12 +316,7 @@ void select_account(EngineState *st, const std::string &account_id) {
         return;
     }
 
-    std::string aor = "<sip:" + account.login + "@" + account.server + ":" +
-                      std::to_string(account.port);
-    if (account.transport == "tcp")
-        aor += ";transport=tcp";
-    aor += ">;audio_source=wasapi,default;audio_player=wasapi,default;regint=" +
-           std::to_string(account.regint) + ";audio_codecs=pcma,pcmu";
+    const std::string aor = account_aor(account, account.regint);
 
     struct ua *ua = nullptr;
     if (int err = ua_alloc(&ua, aor.c_str()); err || !ua) {
@@ -263,16 +326,15 @@ void select_account(EngineState *st, const std::string &account_id) {
         return;
     }
     if (struct account *acc = ua_account(ua)) {
-        if (!account.audio_source_dev.empty())
-            (void)account_set_ausrc_dev(acc, account.audio_source_dev.c_str());
-        if (!account.audio_player_dev.empty())
-            (void)account_set_auplay_dev(acc, account.audio_player_dev.c_str());
+        set_devices(acc, account);
         (void)account_set_auth_user(acc, account.effective_auth_user().c_str());
         (void)account_set_auth_pass(acc, account.password.c_str());
     }
     if (st->current_ua != ua)
         drop_ua(st);
     st->current_ua = ua;
+    st->account = account;
+    st->account.password.clear(); // baresip has it; not needed here
     if (int err = ua_register(ua); err) {
         const MappedError mapped = map_errno(err);
         post_event(st, engine_error(mapped.code, "ua_register failed: " + mapped.message));
@@ -291,7 +353,9 @@ void run_command(EngineState *st, EngineCommand &cmd) {
             break;
         }
         struct call *call = nullptr;
-        if (int err = ua_connect(st->current_ua, &call, NULL, cmd.text.c_str(), VIDMODE_OFF);
+        struct ua *ua = call_ua(st, cmd.text);
+        if (int err = ua ? ua_connect(ua, &call, NULL, cmd.text.c_str(), VIDMODE_OFF)
+                         : ENOMEM;
             err || !call) {
             const MappedError mapped = map_errno(err);
             EngineEvent e = simple_event(EngineEventType::CallFailed);
@@ -305,7 +369,7 @@ void run_command(EngineState *st, EngineCommand &cmd) {
     }
     case EngineCommandType::Answer:
         if (st->current_ua && st->current_call)
-            (void)ua_answer(st->current_ua, st->current_call, VIDMODE_OFF);
+            (void)ua_answer(call_get_ua(st->current_call), st->current_call, VIDMODE_OFF);
         break;
     case EngineCommandType::Hangup:
         if (st->current_ua && st->current_call) {
@@ -315,7 +379,7 @@ void run_command(EngineState *st, EngineCommand &cmd) {
             struct call *call = st->current_call;
             const bool reject = cmd.scode == 603;
             st->closing_local = true;
-            ua_hangup(st->current_ua, call, reject ? 603 : 0, reject ? "Decline" : "Hung up");
+            ua_hangup(call_get_ua(call), call, reject ? 603 : 0, reject ? "Decline" : "Hung up");
             st->closing_local = false;
             if (st->current_call == call) {
                 // CLOSED was not delivered; close the visible call anyway.
@@ -342,10 +406,13 @@ void run_command(EngineState *st, EngineCommand &cmd) {
         if (st->current_ua) {
             if (struct account *acc = ua_account(st->current_ua)) {
                 const char *dev = cmd.device_id.empty() ? "default" : cmd.device_id.c_str();
-                if (cmd.kind == DeviceKind::Source)
+                if (cmd.kind == DeviceKind::Source) {
                     (void)account_set_ausrc_dev(acc, dev);
-                else
+                    st->account.audio_source_dev = cmd.device_id;
+                } else {
                     (void)account_set_auplay_dev(acc, dev);
+                    st->account.audio_player_dev = cmd.device_id;
+                }
             }
         }
         break;
@@ -379,13 +446,14 @@ void run_command(EngineState *st, EngineCommand &cmd) {
         }
         {
             std::string error;
-            if (!call_recorder_start(std::filesystem::path(cmd.text), error)) {
+            std::filesystem::path file = path_from_utf8(cmd.text);
+            if (!call_recorder_start(file, error)) {
                 post_event(st, engine_error(ErrorCode::Unknown, "recording not started: " + error));
                 break;
             }
             EngineEvent e = simple_event(EngineEventType::RecordingChanged);
             e.recording = true;
-            e.text = cmd.text;
+            e.text = path_to_utf8(file); // another name when the wanted one was taken
             post_event(st, std::move(e));
         }
         break;

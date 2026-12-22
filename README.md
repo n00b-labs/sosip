@@ -18,7 +18,8 @@ C++20, on [baresip](https://github.com/baresip/baresip) and [RmlUi](https://gith
 - Lets each account have its own microphone and speaker, virtual audio cables included.
 - Keeps a call history and an address book, both with search.
 - Records a call to a stereo WAV file: you on the left, the other side on the right.
-- Do not disturb and auto answer. Closing the window leaves it in the tray, so calls keep arriving.
+- Do not disturb, and auto answer for calls that come from your account's server.
+- Closing the window leaves it in the tray, so calls keep arriving.
 - Can be driven by an AI agent through MCP, from a server inside the window or a separate one.
 
 ## What it does not do
@@ -91,7 +92,9 @@ and run the copied command. For Claude Code it looks like this:
 claude mcp add --transport http sosip-app http://127.0.0.1:8765/mcp
 ```
 
-It listens on 127.0.0.1 only and can require a token. An agent connected to it can place real calls.
+It listens on 127.0.0.1 only. An agent connected to it can place real calls, and without a token so can any program on
+your computer: turn on "Require token" if you do not trust them all. Passwords are never given out, and changing the
+server of an account needs its password again.
 
 The second server, in `mcp/`, is started by the client. It also reports when the window is closed and runs the
 command-line modes. It needs [uv](https://docs.astral.sh/uv/):
@@ -109,6 +112,7 @@ Its tools and details: [mcp/README.md](mcp/README.md).
 ./build/sosip_tests.exe                              # unit tests
 ./tests/integration/loopback.ps1 -Audio ausine       # two copies call each other on 127.0.0.1
 ./tests/integration/register.ps1                     # registration against a fake server; needs Python
+python tests/integration/window_security.py          # hostile peers and clients against a real window; needs Python
 cd mcp; uv run pytest                                # the MCP server
 ```
 

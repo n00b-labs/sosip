@@ -590,7 +590,21 @@ Value call_tool(const Value &params, const ServerConfig &config, Backend &backen
         Value content = array();
         content.array.push_back(text_content(e.text));
         return rpc_result(id, tool_result(std::move(content), true));
+    } catch (const std::exception &e) {
+        // An exception must not leave the server thread: it would end the
+        // program, and the call with it.
+        Value content = array();
+        content.array.push_back(text_content(std::string("internal error: ") + e.what()));
+        return rpc_result(id, tool_result(std::move(content), true));
     }
+}
+
+// "application/json", with or without parameters.
+bool is_json_type(std::string_view content_type) {
+    std::string type = lower(content_type.substr(0, content_type.find(';')));
+    while (!type.empty() && (type.back() == ' ' || type.back() == '\t'))
+        type.pop_back();
+    return type == "application/json";
 }
 
 } // namespace
@@ -619,7 +633,12 @@ bool origin_allowed(std::string_view origin) {
         rest.remove_prefix(8);
     else
         return false; // "null", file://, other schemes
-    std::string_view host = rest;
+    return loopback_host(rest);
+}
+
+bool loopback_host(std::string_view text) {
+    const std::string h = lower(text);
+    std::string_view host = h;
     if (host.starts_with("[::1]")) {
         host.remove_prefix(5);
     } else {
@@ -661,6 +680,8 @@ HttpReply handle(const HttpRequest &request, const ServerConfig &config, Backend
     // DNS rebinding: a web page may not drive the app.
     if (!origin_allowed(request.header("Origin")))
         return json_reply(403, rpc_error(Value{}, kInvalidRequest, "Forbidden: origin not allowed"));
+    if (const std::string host = request.header("Host"); !host.empty() && !loopback_host(host))
+        return json_reply(403, rpc_error(Value{}, kInvalidRequest, "Forbidden: host not allowed"));
     if (config.require_token &&
         (config.token.empty() || !tokens_equal(request.header("Authorization"), "Bearer " + config.token))) {
         HttpReply r = json_reply(401, rpc_error(Value{}, kInvalidRequest, "Unauthorized: a bearer token is required"));
@@ -674,6 +695,10 @@ HttpReply handle(const HttpRequest &request, const ServerConfig &config, Backend
         r.headers.emplace_back("Allow", "POST");
         return r;
     }
+    // A page may send text/plain or a form to another origin without asking
+    // first (no CORS preflight); application/json it may not.
+    if (!is_json_type(request.header("Content-Type")))
+        return json_reply(415, rpc_error(Value{}, kInvalidRequest, "Content-Type must be application/json"));
     Value message;
     std::string parse_error;
     if (!json::parse(request.body, message, parse_error))

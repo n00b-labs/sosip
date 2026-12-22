@@ -197,6 +197,10 @@ def no_cli(monkeypatch):
     "sips:a@127.0.0.1",
     "a@127.0.0.1",
     "sip:a@127.0.0.1 ",
+    "sip:bob@127.0.0.1;<sip:198.51.100.7:5060;transport=tcp>",
+    'sip:"a"@127.0.0.1',
+    "sip:a,b@127.0.0.1",
+    "sip:bob@127.0.0.1;maddr=198.51.100.7",
 ])
 def test_headless_call_rejects_non_loopback_or_bad_peers(no_cli, peer):
     with pytest.raises(app.SosipError):

@@ -1,6 +1,7 @@
 #include "sip/call_recorder.h"
 
 #include "core/recording.h"
+#include "support/text.h"
 
 #include <cstdio>
 #include <mutex>
@@ -118,7 +119,7 @@ void call_recorder_unregister() {
     aufilt_unregister(&g_filter);
 }
 
-bool call_recorder_start(const std::filesystem::path &path, std::string &error) {
+bool call_recorder_start(std::filesystem::path &path, std::string &error) {
     std::lock_guard<std::mutex> lock(g_rec.mutex);
     if (g_rec.file) {
         error = "a recording is already running";
@@ -126,9 +127,9 @@ bool call_recorder_start(const std::filesystem::path &path, std::string &error) 
     }
     std::error_code ec;
     std::filesystem::create_directories(path.parent_path(), ec);
-    std::FILE *file = _wfopen(path.c_str(), L"wb");
+    std::FILE *file = create_new_file(path);
     if (!file) {
-        error = "cannot create " + path.string();
+        error = "cannot create " + path_to_utf8(path);
         return false;
     }
     const std::string placeholder(44, '\0'); // the header is written at the end

@@ -65,7 +65,9 @@ add_library(sosip_core
     src/core/recording.cpp
     src/mcp/protocol.cpp
     src/support/errors.cpp
-    src/support/json.cpp)
+    src/support/json.cpp
+    src/support/rotating_log.cpp
+    src/support/text.cpp)
 target_include_directories(sosip_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 if(WIN32)
     target_link_libraries(sosip_core PUBLIC crypt32)

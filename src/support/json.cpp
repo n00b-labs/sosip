@@ -1,5 +1,7 @@
 #include "support/json.h"
 
+#include "support/text.h"
+
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
@@ -79,8 +81,10 @@ struct Parser {
             if (p >= end)
                 return fail("unterminated string");
             const unsigned char c = static_cast<unsigned char>(*p++);
-            if (c == '"')
+            if (c == '"') {
+                out = valid_utf8(out);
                 return true;
+            }
             if (c < 0x20)
                 return fail("control character in string");
             if (c != '\\') {
@@ -342,7 +346,8 @@ bool parse(std::string_view text, Value &out, std::string &error) {
     return true;
 }
 
-std::string quote(std::string_view s) {
+std::string quote(std::string_view text) {
+    const std::string s = valid_utf8(text);
     std::string out;
     out.reserve(s.size() + 2);
     out.push_back('"');

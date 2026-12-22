@@ -48,6 +48,7 @@ struct EngineEvent {
     bool registering = false;
     bool fatal = false; // EngineError: the engine thread has stopped
     bool local = false; // CallClosed: hung up or rejected by this side
+    bool from_server = false; // IncomingCall: sent by the server the account is registered with
     bool recording = false; // RecordingChanged: a recording is running now
     double seconds = 0;     // RecordingChanged: length of the finished file
     std::vector<WasapiDevice> devices;

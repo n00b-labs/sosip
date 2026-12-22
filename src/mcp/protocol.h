@@ -16,6 +16,9 @@
 // Security: the listener binds 127.0.0.1 only. A request with an Origin
 // header must come from a loopback origin (DNS-rebinding protection: 403
 // otherwise); requests without one (command-line clients) are allowed.
+// The Host header must be loopback too, and a request must be sent as
+// application/json (415 otherwise): a page on another local port cannot
+// send that without a CORS preflight, which is never answered.
 // With require_token, "Authorization: Bearer <token>" is needed (401).
 
 #include "support/json.h"
@@ -69,6 +72,9 @@ const std::vector<std::string> &supported_versions();
 
 // True for no Origin, or an http(s) origin on 127.0.0.1, localhost or [::1].
 bool origin_allowed(std::string_view origin);
+
+// True for 127.0.0.1, localhost or [::1], with an optional :port.
+bool loopback_host(std::string_view host);
 
 // The JSON array tools/list returns (from tool_defs.inc).
 const json::Value &tool_definitions();

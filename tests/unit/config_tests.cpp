@@ -15,15 +15,21 @@
 #include "core/history.h"
 #include "support/errors.h"
 #include "support/json.h"
+#include "support/rotating_log.h"
+#include "support/text.h"
+#include "ui/command_queue.h"
 #include "ui/ui_ids.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <filesystem>
 #include <fstream>
 #include <cstring>
 #include <iostream>
 #include <map>
+#include <stdexcept>
 #include <string>
+#include <thread>
 
 namespace {
 int failures = 0;
@@ -57,13 +63,17 @@ bool valid(sosip::Account a) {
 struct FakeWindow : sosip::mcp::Backend {
     std::vector<std::pair<std::string, std::string>> calls; // command, args JSON
     std::map<std::string, std::pair<int, std::string>> replies;
+    std::string shot_path;
     void run(const std::string &command, const sosip::json::Value &args, int &status, std::string &body) override {
         calls.emplace_back(command, sosip::json::serialize(args));
         const auto it = replies.find(command);
         status = it == replies.end() ? 200 : it->second.first;
         body = it == replies.end() ? "{\"ok\":true}" : it->second.second;
     }
-    bool screenshot(const std::string &, std::string &png, std::string &) override {
+    bool screenshot(const std::string &path, std::string &png, std::string &) override {
+        if (path.find("throw") != std::string::npos)
+            throw std::runtime_error("disk on fire");
+        shot_path = path;
         png = std::string("\x89PNG\r\n\x1a\n", 8) + "pixels";
         return true;
     }
@@ -1078,6 +1088,206 @@ int main() {
                   mcp::client_config_line(9000, true, "abc") ==
                       "claude mcp add --transport http sosip-app http://127.0.0.1:9000/mcp --header \"Authorization: Bearer abc\"",
               "mcp: client config line with and without the token");
+    }
+
+    // --- MCP: what a local web page or a broken client can send ---
+    {
+        namespace mcp = sosip::mcp;
+        FakeWindow window;
+        const mcp::ServerConfig open;
+        const std::string ping = R"({"jsonrpc":"2.0","id":1,"method":"ping"})";
+        auto typed = [&](const char *type) {
+            auto r = rpc(ping);
+            r.headers = {{"Origin", "http://localhost:3000"}};
+            if (*type)
+                r.headers.emplace_back("content-type", type);
+            return mcp::handle(r, open, window).status;
+        };
+        check(typed("text/plain") == 415 && typed("application/x-www-form-urlencoded") == 415 && typed("") == 415 &&
+                  typed("text/plain; application/json") == 415,
+              "mcp: only application/json is accepted (no request without a CORS preflight)");
+        check(typed("application/json") == 200 && typed("Application/JSON; charset=utf-8") == 200,
+              "mcp: application/json with parameters is accepted");
+        check(mcp::handle(rpc(ping, {{"Host", "evil.example:8765"}}), open, window).status == 403 &&
+                  mcp::handle(rpc(ping, {{"Host", "127.0.0.1.evil.example"}}), open, window).status == 403 &&
+                  mcp::handle(rpc(ping, {{"Host", "127.0.0.1:8765"}}), open, window).status == 200 &&
+                  mcp::handle(rpc(ping, {{"Host", "localhost:8765"}}), open, window).status == 200,
+              "mcp: the Host must be loopback");
+
+        auto shoot = [&](const std::string &path) {
+            return parsed(mcp::handle(rpc(R"({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"app_screenshot","arguments":{"path":")" +
+                                          path + R"("}}})"), open, window));
+        };
+        const std::string folder = sosip::path_to_utf8(std::filesystem::temp_directory_path().root_path().generic_string());
+        const auto thrown = shoot(folder + "throw.png");
+        std::string text;
+        check(thrown.find("result") && thrown.find("result")->find("isError")->boolean &&
+                  thrown.find("result")->find("content")->array[0].get_string("text", text) &&
+                  text.find("disk on fire") != std::string::npos,
+              "mcp: an exception in a tool is an error answer, not the end of the program");
+        shoot(folder + "\xff.png");
+        check(window.shot_path == folder + "\xef\xbf\xbd.png", "mcp: malformed UTF-8 never reaches a path");
+    }
+
+    // --- text from outside ---
+    {
+        using sosip::clean_line;
+        using sosip::valid_utf8;
+        const std::string bad = "\xef\xbf\xbd";
+        check(valid_utf8("plain \xd0\xb8 \xe2\x82\xac \xf0\x9f\x93\x9e") == "plain \xd0\xb8 \xe2\x82\xac \xf0\x9f\x93\x9e",
+              "utf-8: valid text is unchanged");
+        check(valid_utf8("a\xff" "b") == "a" + bad + "b" && valid_utf8("\xd0") == bad &&
+                  valid_utf8("\xc0\xaf") == bad + bad && valid_utf8("\xed\xa0\x80") == bad + bad + bad &&
+                  valid_utf8("\xf4\x90\x80\x80") == bad + bad + bad + bad,
+              "utf-8: stray, truncated, overlong, surrogate and too large are replaced");
+        check(clean_line("Bob\r\n 2026-01-01 forged\x1b[2J\x7f\xc2\x9b!", 100) == "Bob   2026-01-01 forged [2J  !",
+              "clean line: no control characters, so no forged log lines");
+        check(clean_line("abcdef", 3) == "abc" && clean_line("a\xd1\x8f\xd1\x8f", 4) == "a\xd1\x8f" &&
+                  clean_line("\xff", 2).empty(),
+              "clean line: cut to the limit, never inside a character");
+        check(sosip::path_to_utf8(sosip::path_from_utf8("dir/\xd0\xb8.png")) == "dir/\xd0\xb8.png" &&
+                  sosip::path_to_utf8(sosip::path_from_utf8("\xff")) == bad,
+              "paths: UTF-8 round-trip, malformed bytes do not throw");
+
+        sosip::json::Value v;
+        std::string error;
+        check(sosip::json::parse("\"\xff\"", v, error) && v.str == bad && sosip::json::quote("\xff") == "\"" + bad + "\"",
+              "json: malformed UTF-8 is replaced on the way in and out");
+    }
+    {
+        const auto dir = std::filesystem::temp_directory_path() / "sosip_text_tests";
+        std::filesystem::create_directories(dir);
+        const auto file = dir / "history.json";
+        std::filesystem::remove(file);
+        std::string error;
+        sosip::HistoryStore store(file);
+        store.load(error);
+        sosip::HistoryEntry e;
+        e.number = "1002";
+        e.uri = "sip:1002@example.com";
+        e.name = "B\xff" "b";
+        const bool added = store.add(e, error);
+        sosip::HistoryStore again(file);
+        check(added && again.load(error) && again.entries.size() == 1 && again.entries[0].name == "B\xef\xbf\xbd" "b",
+              "history: a name with malformed UTF-8 is stored and read back");
+        std::filesystem::remove(file);
+
+        const auto log = dir / "t.log";
+        const auto old = dir / "t.log.1";
+        std::filesystem::remove(log);
+        std::filesystem::remove(old);
+        {
+            sosip::RotatingLog rotating;
+            check(rotating.open(log, 1000), "log: opens");
+            for (int i = 0; i < 500; ++i)
+                rotating.write("0123456789012345678901234567890123456789");
+        }
+        check(std::filesystem::file_size(log) <= 1100 && std::filesystem::file_size(old) <= 1100,
+              "log: stays bounded while the program runs");
+        std::filesystem::remove(log);
+        std::filesystem::remove(old);
+
+        const auto wav = dir / "call.wav";
+        for (const char *n : {"call.wav", "call_2.wav", "call_3.wav"})
+            std::filesystem::remove(dir / n);
+        std::filesystem::path first = wav, second = wav, third = wav;
+        std::FILE *a = sosip::create_new_file(first);
+        if (a) {
+            std::fputs("first", a);
+            std::fclose(a);
+        }
+        std::FILE *b = sosip::create_new_file(second);
+        if (b)
+            std::fclose(b);
+        std::FILE *c = sosip::create_new_file(third);
+        if (c)
+            std::fclose(c);
+        check(a && b && c && first == wav && second == dir / "call_2.wav" && third == dir / "call_3.wav" &&
+                  std::filesystem::file_size(wav) == 5,
+              "recording: a second file of the same second does not overwrite the first");
+        std::filesystem::path nowhere = dir / "missing" / "x.wav";
+        check(!sosip::create_new_file(nowhere) && nowhere == dir / "missing" / "x.wav",
+              "recording: no file in a missing folder");
+        for (const auto &p : {first, second, third})
+            std::filesystem::remove(p);
+        std::filesystem::remove(dir);
+
+        std::string name = sosip::recording_file_name(1797909749, "sip:\xd1\x8f\xff" "bob@h");
+        check(name.ends_with("_sip____bob@h.wav") &&
+                  std::all_of(name.begin(), name.end(), [](char ch) { return ch > 0x1f && ch < 0x7f; }),
+              "recording: the file name is plain ASCII whatever the peer sent");
+    }
+
+    // --- who gets the account's password ---
+    {
+        using sosip::may_use_credentials;
+        using sosip::password_needed_again;
+        const sosip::Account stored = good_account();
+        auto edited = stored;
+        edited.display_name = "New name";
+        edited.login = "bob";
+        edited.transport = "tcp";
+        check(!password_needed_again(stored, edited), "account edit: name, login, transport keep the password");
+        edited = stored;
+        edited.server = "attacker.example";
+        auto port = stored;
+        port.port = 5099;
+        check(password_needed_again(stored, edited) && password_needed_again(stored, port),
+              "account edit: another server or port needs the password again");
+        auto account = stored;
+        account.server = "sip.example.com";
+        auto upper = account;
+        upper.server = "SIP.Example.com";
+        check(!password_needed_again(account, upper), "account edit: the case of the server does not matter");
+        check(may_use_credentials("sip.example.com", "", account) &&
+                  may_use_credentials("SIP.EXAMPLE.COM", ";transport=tcp", account),
+              "credentials: the account's own server");
+        check(!may_use_credentials("evil.example", "", account) &&
+                  !may_use_credentials("sip.example.com.evil.example", "", account) &&
+                  !may_use_credentials("", "", account) &&
+                  !may_use_credentials("sip.example.com", ";MAddr=evil.example", account),
+              "credentials: never for another host");
+    }
+
+    // --- control requests between threads ---
+    {
+        using namespace std::chrono_literals;
+        using Outcome = CommandQueue::Outcome;
+        auto request = [](const char *command) {
+            auto r = std::make_shared<ControlRequest>();
+            r->command = command;
+            return r;
+        };
+        CommandQueue queue;
+        auto late = request("press"), live = request("status");
+        queue.push(late);
+        const auto timed = queue.wait(late, 10ms);
+        queue.push(live);
+        check(timed == Outcome::TimedOut && queue.take() == live && !queue.take(),
+              "control queue: a request reported as timed out is never carried out");
+
+        queue.push(live);
+        std::thread ui([&] {
+            while (auto r = queue.take())
+                queue.reply(r, 200, "ok");
+        });
+        const auto done = queue.wait(live, 5s);
+        ui.join();
+        check(done == Outcome::Done && live->body == "ok", "control queue: a reply reaches the waiting thread");
+
+        std::atomic<bool> cancel{false};
+        auto waiting = request("log");
+        queue.push(waiting);
+        const auto begin = std::chrono::steady_clock::now();
+        std::thread canceller([&] { cancel = true; });
+        const auto cancelled = queue.wait(waiting, 30s, &cancel);
+        canceller.join();
+        check(cancelled == Outcome::Stopped && std::chrono::steady_clock::now() - begin < 5s && !queue.take(),
+              "control queue: stopping a server frees its waiting request at once");
+        auto closing = request("log");
+        queue.stop();
+        queue.push(closing);
+        check(queue.wait(closing, 30s) == Outcome::Stopped, "control queue: nothing waits once it is stopped");
     }
 
     // --- history row ids ---

@@ -3,6 +3,8 @@
 #include "audio/volume.h"
 #include "core/recording.h"
 #include "mcp/protocol.h"
+#include "support/rotating_log.h"
+#include "support/text.h"
 #include "ui/mcp_server.h"
 
 using namespace ui;
@@ -30,39 +32,31 @@ namespace {
 
 constexpr const char kDialDigits[] = "123456789*0#";
 constexpr std::uintmax_t kLogRotateBytes = 1024 * 1024;
+constexpr std::size_t kMaxLogLine = 2048;
 
 // ---- Log file ----------------------------------------------------------------
 
-// %APPDATA%\sosip\sosip.log, rotated to sosip.log.1 once it passes 1 MiB at
-// startup. stderr is not seen when the window is started from Explorer.
+// %APPDATA%\sosip\sosip.log, rotated to sosip.log.1 once it passes 1 MiB.
+// stderr is not seen when the window is started from Explorer.
 void file_log(const std::string &line) {
-    static std::FILE *file = nullptr;
+    static sosip::RotatingLog log;
     static bool tried = false;
     if (!tried) {
         tried = true;
         const auto dir = sosip::default_accounts_path().parent_path();
-        if (!dir.empty()) {
-            std::error_code ec;
-            std::filesystem::create_directories(dir, ec);
-            const auto path = dir / "sosip.log";
-            if (std::filesystem::exists(path, ec) &&
-                std::filesystem::file_size(path, ec) > kLogRotateBytes) {
-                const auto old = dir / "sosip.log.1";
-                MoveFileExW(path.c_str(), old.c_str(), MOVEFILE_REPLACE_EXISTING);
-            }
-            file = _wfopen(path.c_str(), L"ab");
-        }
+        if (!dir.empty())
+            (void)log.open(dir / "sosip.log", kLogRotateBytes);
     }
-    if (!file)
-        return;
     SYSTEMTIME t{};
     GetLocalTime(&t);
-    std::fprintf(file, "%04u-%02u-%02u %02u:%02u:%02u.%03u %s\n", t.wYear, t.wMonth, t.wDay,
-                 t.wHour, t.wMinute, t.wSecond, t.wMilliseconds, line.c_str());
-    std::fflush(file);
+    char stamp[32];
+    std::snprintf(stamp, sizeof(stamp), "%04u-%02u-%02u %02u:%02u:%02u.%03u ", t.wYear, t.wMonth, t.wDay,
+                  t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
+    log.write(stamp + line);
 }
 
 void add_log(UiState &ui, std::string line) {
+    line = sosip::clean_line(line, kMaxLogLine); // one entry is one line, whoever wrote its text
     file_log(line); // adds its own date and time
     SYSTEMTIME t{};
     GetLocalTime(&t);
@@ -414,7 +408,7 @@ std::string press_key(UiState &ui, const std::string &key) {
 
 std::string recordings_dir() {
     const auto accounts = sosip::default_accounts_path();
-    return accounts.empty() ? std::string() : (accounts.parent_path() / "recordings").string();
+    return accounts.empty() ? std::string() : sosip::path_to_utf8(accounts.parent_path() / "recordings");
 }
 
 std::string toggle(UiState &ui, const std::string &name) {
@@ -454,10 +448,10 @@ std::string toggle(UiState &ui, const std::string &name) {
                 return "APPDATA is not set: no folder for recordings";
             command.flag = true;
             command.text =
-                (std::filesystem::path(dir) /
-                 sosip::recording_file_name(now_seconds(),
-                                            sosip::dial_string_for(ui.call.peer_uri(), account_server(ui))))
-                    .string();
+                sosip::path_to_utf8(sosip::path_from_utf8(dir) /
+                                    sosip::recording_file_name(
+                                        now_seconds(),
+                                        sosip::dial_string_for(ui.call.peer_uri(), account_server(ui))));
         }
         return send(ui, std::move(command)) ? std::string() : std::string(kEngineDown);
     }
@@ -1264,6 +1258,10 @@ std::string submit_account_card(UiState &ui) {
         return ui.acard_error;
     }
     std::string password = input_value(ui, kIdFormPassword);
+    if (password.empty() && stored && sosip::password_needed_again(*stored, account)) {
+        set_acard_error(ui, "The server or port changed: enter the password again");
+        return ui.acard_error;
+    }
     if (!password.empty() || !editing)
         account.password = std::move(password);
     if (account.password.size() > 255) {
@@ -2264,8 +2262,12 @@ void bridge_handle_engine_event(UiState &ui, sosip::EngineEventMessage *message)
         ui.call.on_incoming(e.peer_uri, e.peer_name);
         add_log(ui, "Incoming call from " + (e.peer_name.empty() ? e.peer_uri : e.peer_name));
         if (ui.settings.settings.auto_answer && ui.call.state() == sosip::CallState::IncomingRinging) {
-            ui.auto_answer.arm(now_ms());
-            add_log(ui, "Auto answer in 1 s");
+            if (e.from_server) {
+                ui.auto_answer.arm(now_ms());
+                add_log(ui, "Auto answer in 1 s");
+            } else {
+                add_log(ui, "Not answered automatically: the call did not come from the account's server");
+            }
         }
         break;
     case sosip::EngineEventType::OutgoingCall:

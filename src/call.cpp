@@ -58,6 +58,8 @@ int usage_error(const char *message) {
 bool valid_peer(const std::string &peer) {
     if (peer.rfind("sip:", 0) != 0) return false;
     if (peer.find('@') == std::string::npos) return false;
+    // "sip:a@one;<sip:two>" would be dialled as two.
+    if (peer.find_first_of(" \t\r\n<>\"") != std::string::npos) return false;
     return true;
 }
 
@@ -233,7 +235,7 @@ int run_headless_call(int argc, char *argv[]) {
     if (!have_account || !have_peer)
         return usage_error("missing required --account or --peer");
     if (!valid_peer(st.peer))
-        return usage_error("--peer must start with sip: and contain '@'");
+        return usage_error("--peer must be one sip: URI with '@' and no spaces, quotes or <>");
     if (st.listen_port < 1 || st.listen_port > 65535)
         return usage_error("--listen-port must be in range 1..65535");
 

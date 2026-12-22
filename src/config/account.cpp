@@ -149,6 +149,27 @@ bool validate_account(Account &account, std::string &error) {
     return true;
 }
 
+namespace {
+
+std::string lower_ascii(std::string_view text) {
+    std::string out(text);
+    for (char &c : out)
+        if (c >= 'A' && c <= 'Z')
+            c = static_cast<char>(c - 'A' + 'a');
+    return out;
+}
+
+} // namespace
+
+bool password_needed_again(const Account &stored, const Account &edited) {
+    return lower_ascii(stored.server) != lower_ascii(edited.server) || stored.port != edited.port;
+}
+
+bool may_use_credentials(std::string_view host, std::string_view params, const Account &account) {
+    return !host.empty() && lower_ascii(host) == lower_ascii(account.server) &&
+           lower_ascii(params).find("maddr") == std::string::npos;
+}
+
 std::string generate_account_id() {
     auto now = std::chrono::steady_clock::now().time_since_epoch().count();
     std::random_device rd;

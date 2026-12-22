@@ -7,7 +7,9 @@
 
 // Small strict JSON reader/writer for sosip's own files and the control
 // channel: RFC 8259 grammar, UTF-8 output for \u escapes (surrogate pairs
-// combined, lone surrogates rejected), bounded nesting depth.
+// combined, lone surrogates rejected), bounded nesting depth. Malformed
+// UTF-8 in a string becomes U+FFFD on the way in and on the way out, so a
+// parsed string can always be shown, stored or turned into a path.
 namespace sosip::json {
 
 struct Value {
