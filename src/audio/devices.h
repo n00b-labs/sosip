@@ -22,6 +22,11 @@ struct WasapiDevice {
 // Enumerate active WASAPI devices: sources first, then players.
 std::vector<WasapiDevice> list_wasapi_devices();
 
+// The same list read from COM directly: needs no baresip, works on any
+// thread and sees devices plugged in after the wasapi module loaded (the
+// wasapi module opens a device by its id, not from its own list).
+std::vector<WasapiDevice> enumerate_wasapi_devices();
+
 // True when id appears in the enumerated dev_list for the given kind.
 // "default" is not a device ID and returns false.
 bool is_known_device(const std::string &id, DeviceKind kind);

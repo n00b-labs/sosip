@@ -1,6 +1,9 @@
 #include <cstdio>
 #include <cstring>
 
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
 #include <re.h>
 #include "baresip.h"
 #include "account_cli.h"
@@ -9,7 +12,7 @@
 #include "headless.h"
 #include "register.h"
 #include "support/version.h"
-#include "ui/main_window.h"
+#include "ui/window.h"
 
 int main(int argc, char *argv[]) {
     if (argc > 1 && std::strcmp(argv[1], "--headless") == 0) {
@@ -24,8 +27,16 @@ int main(int argc, char *argv[]) {
     if (argc > 1 && std::strcmp(argv[1], "--list-devices") == 0)
         return sosip::run_list_devices(argc - 2, argv + 2);
 
-    if (argc == 1)
+    if (argc == 1) {
+        // sosip.exe is a console program so the CLI modes print normally.
+        // Started from Explorer it gets a console of its own: hide it (the
+        // window logs to %APPDATA%\sosip\sosip.log). Started from a
+        // terminal, the console is shared and stays.
+        DWORD processes[2];
+        if (GetConsoleProcessList(processes, 2) == 1)
+            FreeConsole();
         return run_window();
+    }
     if (std::strcmp(argv[1], "--version") != 0) {
         std::fprintf(stderr, "error: unknown argument: %s\n", argv[1]);
         std::fprintf(stderr,

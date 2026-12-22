@@ -4,38 +4,52 @@
 #include <windows.h>
 
 #include "audio/devices.h"
+#include "support/errors.h"
 
+#include <deque>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
 
 // Baresip-free interface between the UI thread and the SIP engine.
-// All baresip/re calls happen on the engine thread; commands travel
-// via re mqueue, events via PostMessage(WM_APP_ENGINE_EVENT).
+// All baresip/re calls happen on the engine thread; commands wait in a
+// mutex-guarded queue and an re mqueue message wakes the engine thread;
+// events travel via PostMessage(WM_APP_ENGINE_EVENT).
 #define WM_APP_ENGINE_EVENT (WM_APP + 1)
 
 namespace sosip {
 
 enum class EngineEventType {
     EngineReady,        // engine thread initialised, device list follows
-    EngineError,        // text: fatal init error
-    RegistrationChanged, // registered/registering flags + text on failure
+    EngineError,        // text + code: init error or a refused command
+    RegistrationChanged, // registered/registering flags + text/code on failure
     IncomingCall,       // peer_uri / peer_name
     OutgoingCall,       // peer_uri / peer_name
     Ringing,            // peer_uri / peer_name
     Connected,          // peer_uri / peer_name
-    CallClosed,         // text: reason, may be empty
-    CallFailed,         // text: error
+    CallClosed,         // text: reason, may be empty; local: closed by us
+    CallFailed,         // text + code
     DeviceList,         // devices
+    Notice,             // text: log only, changes no state
+    IncomingRefused,    // peer_uri / peer_name / text: refused before a call existed (DND)
+    RecordingChanged,   // recording; text: the file; seconds: its length when it stopped
 };
 
 struct EngineEvent {
     EngineEventType type = EngineEventType::EngineReady;
     std::string peer_uri;
     std::string peer_name;
+    // Human-readable detail (raw baresip text stays in the log only via
+    // this field; the UI shows code + message, see support/errors.h).
     std::string text;
+    ErrorCode code = ErrorCode::Ok;
     bool registered = false;
     bool registering = false;
+    bool fatal = false; // EngineError: the engine thread has stopped
+    bool local = false; // CallClosed: hung up or rejected by this side
+    bool recording = false; // RecordingChanged: a recording is running now
+    double seconds = 0;     // RecordingChanged: length of the finished file
     std::vector<WasapiDevice> devices;
 };
 
@@ -45,7 +59,12 @@ struct EngineEventMessage {
     EngineEvent event;
 };
 
-enum class EngineCommandType { Call, Answer, Hangup, Mute, Dtmf, SetDevice, SelectAccount, Quit };
+enum class EngineCommandType {
+    Call, Answer, Hangup, Mute, Dtmf, SetDevice, SelectAccount,
+    SetDnd, // flag: refuse incoming calls with 480
+    Record, // flag on: record the connected call to text (a .wav path); off: stop
+    Quit
+};
 
 struct EngineCommand {
     EngineCommandType type = EngineCommandType::Quit;
@@ -55,6 +74,7 @@ struct EngineCommand {
     bool muted = false;      // Mute
     char digit = 0;          // Dtmf
     int scode = 0;           // Hangup: 0 = normal, 603 = reject
+    bool flag = false;       // SetDnd, Record
 };
 
 class ISipEngine {
@@ -63,9 +83,11 @@ public:
     // Start the engine thread posting events to h_ui. Returns false if
     // the thread could not be started.
     virtual bool start(HWND h_ui) = 0;
-    // Send a command (thread-safe). No-op when not started.
-    virtual void send(const EngineCommand &command) = 0;
-    // Send Quit and join the engine thread.
+    // Queue a command (thread-safe). Commands sent before the engine is
+    // ready wait and run once it is. Returns false when the command was
+    // dropped: the engine is not running (never started, failed, stopped).
+    virtual bool send(const EngineCommand &command) = 0;
+    // Ask the engine to quit and join its thread.
     virtual void stop() = 0;
 };
 
@@ -77,16 +99,29 @@ public:
     SipEngine &operator=(const SipEngine &) = delete;
 
     bool start(HWND h_ui) override;
-    void send(const EngineCommand &command) override;
+    bool send(const EngineCommand &command) override;
     void stop() override;
+
+    // Engine thread only: take every queued command. Returns true when a
+    // quit was requested.
+    bool take_commands(std::vector<EngineCommand> &out);
 
 private:
     static void engine_thread(SipEngine *self);
+    // Engine thread: publish the re mqueue so send() can wake it.
+    // Returns false when a quit was requested before the engine was ready.
+    bool publish_queue(void *mq);
+    // Engine thread: stop accepting commands and forget the mqueue.
+    void retire_queue();
+    void wake_locked();
+
     HWND h_ui_ = nullptr;
     std::thread thread_;
-    void *mqueue_ = nullptr; // struct mqueue*, engine-thread owned after start
-    volatile bool running_ = false;
-    volatile bool quit_requested_ = false;
+    std::mutex mutex_;                  // guards everything below
+    void *mqueue_ = nullptr;            // struct mqueue*, set while the engine runs
+    std::deque<EngineCommand> pending_; // commands not yet taken by the engine
+    bool running_ = false;              // accepting commands
+    bool quit_requested_ = false;
 };
 
 } // namespace sosip

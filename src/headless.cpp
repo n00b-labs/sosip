@@ -13,6 +13,7 @@
 #include <re.h>
 #include <re_dbg.h>
 #include "baresip.h"
+#include "sip/runtime.h"
 
 namespace {
 
@@ -38,11 +39,6 @@ struct HeadlessState {
     bool timeout_started = false;
     bool hold_started = false;
 
-    bool libre_ok = false;
-    bool async_ok = false;
-    bool conf_ok = false;
-    bool baresip_ok = false;
-    bool ua_ok = false;
 };
 
 const char *prefix(const HeadlessState &st) {
@@ -313,50 +309,9 @@ int run_headless(int argc, char *argv[]) {
 
     dbg_init(DBG_INFO, DBG_NONE);
 
-    err = libre_init();
-    if (err) {
-        log_state(st, "libre_init failed: %d", err);
-        return 1;
-    }
-    st.libre_ok = true;
-
-    re_thread_async_init(4);
-    st.async_ok = true;
-
-    err = conf_configure_buf(reinterpret_cast<const uint8_t *>(config_buf.data()),
-                             config_buf.size());
-    if (err) {
-        log_state(st, "conf_configure_buf failed: %d", err);
-        goto cleanup;
-    }
-    st.conf_ok = true;
-
-    err = baresip_init(conf_config());
-    if (err) {
-        log_state(st, "baresip_init failed: %d", err);
-        goto cleanup;
-    }
-    st.baresip_ok = true;
-
-    {
-        struct sa sa;
-        err = sa_set_str(&sa, "127.0.0.1", 0);
-        if (err || !baresip_network() || net_add_address(baresip_network(), &sa)) {
-            log_state(st, "net_add_address(127.0.0.1) failed");
-            goto cleanup;
-        }
-    }
-
-    err = ua_init("sosip", true, false, false);
-    if (err) {
-        log_state(st, "ua_init failed: %d", err);
-        goto cleanup;
-    }
-    st.ua_ok = true;
-
-    err = conf_modules();
-    if (err) {
-        log_state(st, "conf_modules failed: %d", err);
+    sosip::BaresipRuntime runtime;
+    if (!runtime.open({config_buf, true, true, true, false})) {
+        log_state(st, "%s", runtime.error().c_str());
         goto cleanup;
     }
 
@@ -433,22 +388,11 @@ int run_headless(int argc, char *argv[]) {
 cleanup:
     tmr_cancel(&st.timeout_tmr);
     tmr_cancel(&st.hold_tmr);
-    if (!st.established && st.ua_ok)
+    if (!st.established && runtime.ua_ready())
         ua_stop_all(true);
-    if (st.ua_ok) {
+    if (runtime.ua_ready())
         bevent_unregister(on_bevent);
-        ua_close();
-    }
-    module_app_unload();
-    if (st.conf_ok)
-        conf_close();
-    if (st.baresip_ok)
-        baresip_close();
-    mod_close();
-    if (st.async_ok)
-        re_thread_async_close();
-    if (st.libre_ok)
-        libre_close();
+    runtime.close();
 
     if (!st.established) {
         log_state(st, "FAIL: call did not reach ESTABLISHED");

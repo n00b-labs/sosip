@@ -16,6 +16,7 @@
 #include <re.h>
 #include <re_dbg.h>
 #include "baresip.h"
+#include "sip/runtime.h"
 
 namespace {
 
@@ -28,11 +29,6 @@ struct RegisterState {
     sosip::MappedError error;
     struct ua *ua = nullptr;
     struct tmr timeout_tmr = TMR_INIT;
-    bool libre_ok = false;
-    bool async_ok = false;
-    bool conf_ok = false;
-    bool baresip_ok = false;
-    bool ua_ok = false;
     bool bevent_registered = false;
 };
 
@@ -215,49 +211,10 @@ int run_register(int argc, char *argv[]) {
         st.listen_port, st.account.transport.c_str());
 
     dbg_init(DBG_INFO, DBG_NONE);
-    int err = libre_init();
-    if (err) {
-        std::fprintf(stderr, "error: Unknown: libre_init failed: %d\n", err);
-        return 1;
-    }
-    st.libre_ok = true;
-    re_thread_async_init(4);
-    st.async_ok = true;
-
-    err = conf_configure_buf(reinterpret_cast<const uint8_t *>(config_buf),
-                             std::strlen(config_buf));
-    if (err) {
-        std::fprintf(stderr, "error: Unknown: conf_configure_buf failed: %d\n", err);
-        goto cleanup;
-    }
-    st.conf_ok = true;
-
-    err = baresip_init(conf_config());
-    if (err) {
-        std::fprintf(stderr, "error: Unknown: baresip_init failed: %d\n", err);
-        goto cleanup;
-    }
-    st.baresip_ok = true;
-
-    {
-        struct sa sa;
-        err = sa_set_str(&sa, "127.0.0.1", 0);
-        if (err || !baresip_network() || net_add_address(baresip_network(), &sa)) {
-            std::fprintf(stderr, "error: Unknown: net_add_address(127.0.0.1) failed\n");
-            goto cleanup;
-        }
-    }
-
-    err = ua_init("sosip", true, false, false);
-    if (err) {
-        std::fprintf(stderr, "error: Unknown: ua_init failed: %d\n", err);
-        goto cleanup;
-    }
-    st.ua_ok = true;
-
-    err = conf_modules();
-    if (err) {
-        std::fprintf(stderr, "error: Unknown: conf_modules failed: %d\n", err);
+    int err = 0;
+    sosip::BaresipRuntime runtime;
+    if (!runtime.open({config_buf, true, true, true, false})) {
+        std::fprintf(stderr, "error: Unknown: %s\n", runtime.error().c_str());
         goto cleanup;
     }
 
@@ -336,25 +293,13 @@ int run_register(int argc, char *argv[]) {
 
 cleanup:
     tmr_cancel(&st.timeout_tmr);
-    if (!st.ok && st.ua_ok && st.ua)
+    if (!st.ok && runtime.ua_ready() && st.ua)
         ua_stop_register(st.ua);
-    if (!st.ok && st.ua_ok)
+    if (!st.ok && runtime.ua_ready())
         ua_stop_all(true);
-    if (st.ua_ok) {
-        if (st.bevent_registered)
-            bevent_unregister(on_bevent);
-        ua_close();
-    }
-    module_app_unload();
-    if (st.conf_ok)
-        conf_close();
-    if (st.baresip_ok)
-        baresip_close();
-    mod_close();
-    if (st.async_ok)
-        re_thread_async_close();
-    if (st.libre_ok)
-        libre_close();
+    if (st.bevent_registered)
+        bevent_unregister(on_bevent);
+    runtime.close();
 
     return st.ok ? 0 : 1;
 }

@@ -22,6 +22,7 @@ static const IID IID_IMMDeviceEnumerator = {
 #include <re.h>
 #include <re_dbg.h>
 #include "baresip.h"
+#include "sip/runtime.h"
 
 namespace sosip {
 namespace {
@@ -37,23 +38,25 @@ std::string wide_to_utf8(const wchar_t *text) {
     return out;
 }
 
-// Friendly names keyed by device ID, via the same COM enumeration the
-// wasapi module uses. Best effort: an empty map on any failure.
-std::map<std::string, std::string> friendly_names() {
-    std::map<std::string, std::string> names;
+// Active WASAPI endpoints straight from COM, the same enumeration the
+// wasapi module runs at load time (ids are IMMDevice_GetId strings). Best
+// effort: empty on failure. Works on any thread: a thread already in an
+// STA (RPC_E_CHANGED_MODE) is used as it is.
+std::vector<WasapiDevice> com_devices() {
+    std::vector<WasapiDevice> out;
     HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    if (FAILED(hr))
-        return names;
-    bool uninit = hr == S_OK;
+    if (FAILED(hr) && hr != RPC_E_CHANGED_MODE)
+        return out;
+    const bool uninit = SUCCEEDED(hr);
     IMMDeviceEnumerator *enumerator = nullptr;
     hr = CoCreateInstance(CLSID_MMDeviceEnumerator, nullptr, CLSCTX_ALL,
                           IID_IMMDeviceEnumerator, reinterpret_cast<void **>(&enumerator));
     if (FAILED(hr) || !enumerator) {
         if (uninit)
             CoUninitialize();
-        return names;
+        return out;
     }
-    for (EDataFlow flow : {eRender, eCapture}) {
+    for (EDataFlow flow : {eCapture, eRender}) {
         IMMDeviceCollection *devices = nullptr;
         if (FAILED(enumerator->EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE, &devices)) ||
             !devices)
@@ -67,11 +70,16 @@ std::map<std::string, std::string> friendly_names() {
                 PROPVARIANT value;
                 PropVariantInit(&value);
                 if (SUCCEEDED(devices->Item(i, &device)) && device &&
-                    SUCCEEDED(device->GetId(&id_w)) && id_w &&
-                    SUCCEEDED(device->OpenPropertyStore(STGM_READ, &store)) &&
-                    store && SUCCEEDED(store->GetValue(PKEY_Device_FriendlyName, &value)) &&
-                    value.vt == VT_LPWSTR && value.pwszVal) {
-                    names.emplace(wide_to_utf8(id_w), wide_to_utf8(value.pwszVal));
+                    SUCCEEDED(device->GetId(&id_w)) && id_w) {
+                    WasapiDevice d;
+                    d.kind = flow == eCapture ? DeviceKind::Source : DeviceKind::Player;
+                    d.id = wide_to_utf8(id_w);
+                    if (SUCCEEDED(device->OpenPropertyStore(STGM_READ, &store)) && store &&
+                        SUCCEEDED(store->GetValue(PKEY_Device_FriendlyName, &value)) &&
+                        value.vt == VT_LPWSTR && value.pwszVal)
+                        d.friendly_name = wide_to_utf8(value.pwszVal);
+                    if (!d.id.empty())
+                        out.push_back(std::move(d));
                 }
                 PropVariantClear(&value);
                 if (store)
@@ -87,6 +95,14 @@ std::map<std::string, std::string> friendly_names() {
     enumerator->Release();
     if (uninit)
         CoUninitialize();
+    return out;
+}
+
+std::map<std::string, std::string> friendly_names() {
+    std::map<std::string, std::string> names;
+    for (auto &d : com_devices())
+        if (!d.friendly_name.empty())
+            names.emplace(d.id, d.friendly_name);
     return names;
 }
 
@@ -126,6 +142,10 @@ std::vector<WasapiDevice> list_wasapi_devices() {
     return out;
 }
 
+std::vector<WasapiDevice> enumerate_wasapi_devices() {
+    return com_devices();
+}
+
 bool is_known_device(const std::string &id, DeviceKind kind) {
     if (id.empty() || id == "default")
         return false;
@@ -142,35 +162,10 @@ int run_list_devices(int argc, char *argv[]) {
     }
     dbg_init(DBG_NONE, DBG_NONE);
 
-    bool libre_ok = false, async_ok = false, conf_ok = false, baresip_ok = false;
-    int err = libre_init();
-    if (err) {
-        std::fprintf(stderr, "error: libre_init failed: %d\n", err);
+    BaresipRuntime runtime;
+    if (!runtime.open({"module wasapi\n", false, false, true, false})) {
+        std::fprintf(stderr, "error: %s\n", runtime.error().c_str());
         return 1;
-    }
-    libre_ok = true;
-    re_thread_async_init(4);
-    async_ok = true;
-
-    const char config[] = "module wasapi\n";
-    err = conf_configure_buf(reinterpret_cast<const uint8_t *>(config), std::strlen(config));
-    if (err) {
-        std::fprintf(stderr, "error: conf_configure_buf failed: %d\n", err);
-        goto cleanup;
-    }
-    conf_ok = true;
-
-    err = baresip_init(conf_config());
-    if (err) {
-        std::fprintf(stderr, "error: baresip_init failed: %d\n", err);
-        goto cleanup;
-    }
-    baresip_ok = true;
-
-    err = conf_modules();
-    if (err) {
-        std::fprintf(stderr, "error: conf_modules failed: %d\n", err);
-        goto cleanup;
     }
 
     for (const auto &d : list_wasapi_devices()) {
@@ -181,30 +176,7 @@ int run_list_devices(int argc, char *argv[]) {
             std::printf("%s %s\n", d.kind == DeviceKind::Source ? "src" : "play", d.id.c_str());
     }
     std::fflush(stdout);
-    module_app_unload();
-    if (conf_ok)
-        conf_close();
-    if (baresip_ok)
-        baresip_close();
-    mod_close();
-    if (async_ok)
-        re_thread_async_close();
-    if (libre_ok)
-        libre_close();
-    return 0;
-
-cleanup:
-    module_app_unload();
-    if (conf_ok)
-        conf_close();
-    if (baresip_ok)
-        baresip_close();
-    mod_close();
-    if (async_ok)
-        re_thread_async_close();
-    if (libre_ok)
-        libre_close();
-    return 1;
+    return 0; // runtime closes on the way out
 }
 
 } // namespace sosip

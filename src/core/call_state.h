@@ -17,9 +17,10 @@ public:
     const std::string &error() const { return error_; }
     bool muted() const { return muted_; }
 
-    bool can_call(bool has_number) const {
-        return state_ == CallState::Idle && has_number;
-    }
+    // Failed is a resting state like Idle: it only keeps the error text
+    // on screen until the next call starts or arrives.
+    bool idle() const { return state_ == CallState::Idle || state_ == CallState::Failed; }
+    bool can_call(bool has_number) const { return idle() && has_number; }
     bool can_hangup() const {
         return state_ == CallState::IncomingRinging ||
                state_ == CallState::OutgoingRinging || state_ == CallState::Connected;

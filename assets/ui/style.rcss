@@ -1,0 +1,2274 @@
+/*
+ * sosip - "graphite paper" theme.
+ *
+ * Off-white framed panels on a cool grey-blue dotted background, small
+ * bold uppercase Consolas labels, dotted rules, one teal accent for the
+ * primary action, solid brick red for hang up / reject, a thin segmented
+ * status bar at the bottom. All lengths are in dp. Designed for a
+ * 400 x 640 dp client area.
+ *
+ * Palette
+ *   page background   #dfe4e7  (dots: dots.tga, #6f7f8a at low alpha)
+ *   panel             #f8f8f5   panel title / bars  #eceee9
+ *   inactive tab      #d5dbdf   key / field         #fdfdfb / #ffffff
+ *   ink               #22292f   ink soft            #4c565f
+ *   muted             #76828b   faint rule          #a9b3ba
+ *   outline           #3a434b   light outline       #c9d0d5 / #c3cbd1
+ *   teal (primary)    fill #d3ebe5, hover #c2e3db, press #aed8ce,
+ *                     outline #2b7a70, text #1b5e55
+ *   red (hang up)     fill #b8432f, hover #a73a28, press #93311f,
+ *                     outline #7f2a1c, text #ffffff
+ *   red (remove)      outline #a8432f, text #9a3523 on #fdfdfb
+ *   slate (outgoing section headers)  #46658a, rule #9fb2c8
+ *   ochre (incoming, ringing)         #9a6a12, rule #d2b67a, fill #f7eed9
+ *   amber (muted, registering) #d69a2c / fill #f9e6c4, text #7a5210
+ *   green (online)    #3c9a6a    red (offline/failed) #c4523f / #b4402f
+ *   history arrows    out slate #46658a, in green #3c9a6a, missed red #b4402f
+ *                     (white arrow_*.tga tinted with image-color)
+ *   contacts          avatar fill #dfe7ec / text #46658a, star amber #d69a2c
+ *   card overlay      #22292f66 over the window
+ *
+ * RmlUi has no user-agent style sheet: every element is inline unless set
+ * here, and the default text colour is white.
+ */
+
+/* ------------------------------------------------------------------ base */
+
+div, p, label, button, input
+{
+	display: block;
+}
+
+span
+{
+	display: inline;
+}
+
+body
+{
+	width: 100%;
+	height: 100%;
+	margin: 0dp;
+	padding: 0dp;
+	box-sizing: border-box;
+	background-color: #dfe4e7;
+	decorator: image(dots.tga repeat);
+	font-family: "Segoe UI";
+	font-size: 13dp;
+	font-weight: normal;
+	line-height: 1.3;
+	color: #22292f;
+}
+
+button
+{
+	box-sizing: border-box;
+	text-align: center;
+	white-space: nowrap;
+	color: #22292f;
+}
+
+/* Scrollbars (popups, account page, logs). */
+scrollbarvertical
+{
+	width: 8dp;
+	margin-left: 2dp;
+}
+
+scrollbarvertical slidertrack
+{
+	background-color: #e6eaec;
+	border-radius: 4dp;
+}
+
+scrollbarvertical sliderbar
+{
+	min-height: 24dp;
+	background-color: #b6c0c7;
+	border-radius: 4dp;
+}
+
+scrollbarvertical sliderbar:hover
+{
+	background-color: #98a4ad;
+}
+
+scrollbarvertical sliderbar:active
+{
+	background-color: #7c8993;
+}
+
+scrollbarvertical sliderarrowdec,
+scrollbarvertical sliderarrowinc,
+scrollbarhorizontal sliderarrowdec,
+scrollbarhorizontal sliderarrowinc
+{
+	width: 0dp;
+	height: 0dp;
+}
+
+scrollbarhorizontal
+{
+	height: 8dp;
+}
+
+scrollbarhorizontal slidertrack
+{
+	background-color: #e6eaec;
+	border-radius: 4dp;
+}
+
+scrollbarhorizontal sliderbar
+{
+	min-width: 24dp;
+	background-color: #b6c0c7;
+	border-radius: 4dp;
+}
+
+/* ---------------------------------------------------------------- layout */
+
+#app
+{
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+}
+
+#workspace
+{
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0dp;
+	padding: 10dp 12dp 12dp 10dp;
+}
+
+/* ------------------------------------------------------------------ tabs */
+
+/* Tabs edge to edge across the panel's full width: no gaps, neighbours
+   share one 1dp border (each tab after the first overlaps the previous
+   one's right border), widths follow the captions. */
+#tabbar
+{
+	display: flex;
+	flex-direction: row;
+	align-items: flex-end;
+	flex-shrink: 0;
+	height: 27dp;
+	margin-bottom: -1dp; /* tabs sit on the panel's top outline */
+	position: relative;
+	z-index: 2;
+}
+
+#tabbar button
+{
+	flex: 1 1 auto;
+	min-width: 0dp;
+	height: 24dp;
+	padding: 1dp 6dp 0dp 6dp; /* optical: Consolas sits high */
+	line-height: 22dp;
+	border: 1dp #3a434b;
+	border-radius: 3dp 3dp 0dp 0dp;
+	background-color: #d5dbdf;
+	color: #66727b;
+	font-family: "Consolas";
+	font-size: 11dp;
+	font-weight: bold;
+	letter-spacing: 1dp;
+	text-transform: uppercase;
+}
+
+#tabbar button + button
+{
+	margin-left: -1dp;
+}
+
+#tabbar button:hover
+{
+	background-color: #eceee9;
+	color: #22292f;
+}
+
+#tabbar button:active
+{
+	background-color: #cbd2d7;
+}
+
+/* The active tab is taller and opens into the panel title bar below it. */
+#tabbar button.active,
+#tabbar button.active:hover
+{
+	position: relative;
+	z-index: 1; /* its borders over the neighbours' shared ones */
+	height: 27dp;
+	line-height: 25dp;
+	background-color: #f8f8f5; /* the page's own colour: tab and page are one */
+	border-bottom-color: #f8f8f5;
+	color: #22292f;
+}
+
+/* ---------------------------------------------------------------- panels */
+
+.page
+{
+	display: flex; /* C++ switches this between flex and none */
+	flex-direction: column;
+	flex: 1;
+	min-height: 0dp;
+	background-color: #f8f8f5;
+	border: 1dp #3a434b;
+	box-shadow: #3a434b30 3dp 3dp 0dp;
+}
+
+/* Title bar + thin double rule: the title's bottom outline, 2dp of paper,
+   then the body's top outline. */
+.panel-title
+{
+	flex-shrink: 0;
+	height: 26dp;
+	line-height: 25dp;
+	border-bottom: 1dp #3a434b;
+	margin-bottom: 2dp;
+	background-color: #eceee9;
+	text-align: center;
+	font-family: "Consolas";
+	font-size: 11dp;
+	font-weight: bold;
+	letter-spacing: 2dp;
+	text-transform: uppercase;
+	color: #22292f;
+}
+
+.panel-body
+{
+	flex: 1;
+	min-height: 0dp;
+	border-top: 1dp #3a434b;
+	padding: 12dp;
+}
+
+/* Pages have no title strip: the tab above names them. Their body starts
+   right under the panel's top outline, which the active tab covers. */
+.page > .panel-body
+{
+	border-top-width: 0dp;
+}
+
+/* Section header: LABEL ··························· */
+/* Every section: 16dp above it, 8dp to its content; the first one in a
+   panel starts at the top. A header with a button grows to the button. */
+.sec
+{
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	min-height: 16dp;
+	margin-top: 16dp;
+	margin-bottom: 8dp;
+}
+
+.panel-body > .sec:first-child
+{
+	margin-top: 0dp;
+}
+
+.sec-label
+{
+	position: relative;
+	top: 1.5dp; /* optical: Consolas caps sit high (measured: 1dp left it 1.5px high) */
+	display: block;
+	flex-shrink: 0;
+	margin-right: 8dp;
+	font-family: "Consolas";
+	font-size: 11dp;
+	font-weight: bold;
+	letter-spacing: 1.5dp;
+	text-transform: uppercase;
+	white-space: nowrap;
+	color: #76828b;
+}
+
+.sec-rule
+{
+	flex: 1;
+	min-width: 0dp;
+	height: 1px; /* a hairline: whole pixels at any scale (see above) */
+	decorator: repeating-linear-gradient(to right, #a9b3ba 0dp, #a9b3ba 1dp, #a9b3ba00 1dp, #a9b3ba00 3dp);
+}
+
+.sec.out .sec-label { color: #46658a; }
+.sec.out .sec-rule  { decorator: repeating-linear-gradient(to right, #9fb2c8 0dp, #9fb2c8 1dp, #9fb2c800 1dp, #9fb2c800 3dp); }
+.sec.in .sec-label  { color: #9a6a12; }
+.sec.in .sec-rule   { decorator: repeating-linear-gradient(to right, #d2b67a 0dp, #d2b67a 1dp, #d2b67a00 1dp, #d2b67a00 3dp); }
+
+/* Field row: small bold mono label on the left, control on the right. */
+.field-row
+{
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	min-height: 28dp;
+	margin-bottom: 7dp;
+}
+
+/* Optical centring (measured at 125%): Consolas capitals sit about 1dp
+   high in their line box, Segoe UI about 1dp low. Free Consolas text moves
+   down 1dp (relative: no layout change), Consolas in a fixed box gets 1dp
+   more padding on top, input text (Segoe UI) 1dp less. */
+.field-label
+{
+	position: relative;
+	top: 1dp;
+	flex: 0 0 84dp;
+	width: 84dp;
+	font-family: "Consolas";
+	font-size: 11dp;
+	font-weight: bold;
+	letter-spacing: 0.5dp;
+	white-space: nowrap;
+	color: #4c565f;
+}
+
+.field-row input,
+.field-row .select,
+.field-row .segmented
+{
+	flex: 1;
+	min-width: 0dp;
+}
+
+/* ---------------------------------------------------------------- inputs */
+
+input.text,
+input.password
+{
+	box-sizing: border-box;
+	height: 28dp;
+	padding: 3dp 8dp 5dp 8dp; /* optical: Segoe UI sits low */
+	line-height: 18dp;
+	border: 1dp #3a434b;
+	border-radius: 2dp;
+	background-color: #ffffff;
+	font-family: "Segoe UI";
+	font-size: 13dp;
+	color: #22292f;
+	caret-color: #2b7a70;
+}
+
+input.text:hover,
+input.password:hover
+{
+	border-color: #2b7a70;
+}
+
+input.text:focus,
+input.password:focus
+{
+	border-color: #2b7a70;
+	background-color: #fbfffe;
+}
+
+input.text:placeholder-shown,
+input.password:placeholder-shown
+{
+	color: #a3adb4;
+}
+
+input selection
+{
+	background-color: #bfe0d9;
+	color: #1d2b29;
+}
+
+/* Chooser: a button that opens a popup list, with a chevron on the right. */
+.select
+{
+	position: relative;
+}
+
+#acct_btn,
+#mic_btn,
+#speaker_btn
+{
+	width: 100%;
+	height: 30dp;
+	padding: 0dp 30dp 0dp 10dp;
+	line-height: 27dp; /* optical: Segoe UI sits low */
+	border: 1dp #3a434b;
+	border-radius: 2dp;
+	background-color: #ffffff;
+	text-align: left;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-family: "Segoe UI";
+	font-size: 13dp;
+	color: #22292f;
+}
+
+#acct_btn:hover,
+#mic_btn:hover,
+#speaker_btn:hover
+{
+	border-color: #2b7a70;
+	background-color: #fbfffe;
+}
+
+#acct_btn:active,
+#mic_btn:active,
+#speaker_btn:active
+{
+	background-color: #eef6f4;
+}
+
+/* Account switching is refused during a call. */
+#acct_btn.disabled,
+#acct_btn.disabled:hover,
+#acct_btn.disabled:active
+{
+	border-color: #c6ced3;
+	background-color: #eef0ed;
+	color: #98a2a9;
+}
+
+.chev
+{
+	position: absolute;
+	top: 12dp; /* (30 - 7) / 2, rounded up */
+	right: 11dp;
+	width: 12dp;
+	height: 7dp;
+	decorator: image(chevron.tga);
+	pointer-events: none;
+}
+
+/* Popups: absolute lists under their chooser. C++ switches display. */
+#acct_popup,
+#mic_popup,
+#speaker_popup
+{
+	display: none;
+	flex-direction: column;
+	position: absolute;
+	top: 100%;
+	left: 0dp;
+	width: 100%;
+	box-sizing: border-box;
+	margin-top: 3dp;
+	max-height: 210dp;
+	overflow-y: auto;
+	padding: 3dp 0dp;
+	border: 1dp #3a434b;
+	background-color: #fdfdfb;
+	box-shadow: #3a434b30 3dp 3dp 0dp;
+	z-index: 20;
+}
+
+.popup-item
+{
+	flex-shrink: 0;
+	height: 26dp;
+	line-height: 26dp;
+	padding: 0dp 10dp 2dp 9dp; /* optical: Segoe UI sits low; 28dp in all */
+	border-left: 3dp #fdfdfb00;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-family: "Segoe UI";
+	font-size: 13dp;
+	color: #22292f;
+}
+
+.popup-item:hover
+{
+	background-color: #eef6f4;
+}
+
+.popup-item:active
+{
+	background-color: #d3ebe5;
+}
+
+.popup-item.selected
+{
+	border-left-color: #2b7a70;
+	background-color: #e3f1ed;
+	color: #1b5e55;
+	font-weight: bold;
+}
+
+/* ------------------------------------------------------------ phone page */
+
+.phone-body
+{
+	display: flex;
+	flex-direction: column;
+}
+
+.acct-row
+{
+	margin-bottom: 10dp;
+}
+
+/* Number display: framed white box with the number and the call state. */
+.display
+{
+	flex-shrink: 0;
+	margin-bottom: 10dp;
+	border: 1dp #3a434b;
+	border-radius: 2dp;
+	background-color: #ffffff;
+}
+
+#number_input
+{
+	width: 100%;
+	height: 38dp;
+	padding: 7dp 12dp 5dp 12dp; /* optical: Consolas sits high */
+	line-height: 26dp;
+	border-width: 0dp;
+	border-radius: 0dp;
+	background-color: #ffffff;
+	text-align: center;
+	font-family: "Consolas";
+	font-size: 22dp;
+	color: #22292f;
+}
+
+#number_input:hover,
+#number_input:focus
+{
+	background-color: #fbfffe;
+}
+
+#number_input:placeholder-shown
+{
+	font-size: 14dp;
+	color: #a3adb4;
+}
+
+#call_status
+{
+	height: 20dp;
+	line-height: 19dp;
+	padding: 2dp 10dp 0dp 10dp; /* optical: Consolas sits high */
+	border-top: 1dp #dde2e4;
+	background-color: #f2f4f1;
+	text-align: center;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-family: "Consolas";
+	font-size: 11dp;
+	font-weight: bold;
+	letter-spacing: 0.5dp;
+	color: #76828b;
+}
+
+#call_status.idle      { color: #76828b; }
+#call_status.ringing   { color: #9a6a12; background-color: #f7eed9; }
+#call_status.connected { color: #1b5e55; background-color: #e3f1ed; }
+#call_status.ending    { color: #76828b; }
+#call_status.failed    { color: #b4402f; background-color: #f2f4f1; }
+
+/* Dial pad: 3 x 4 keys that share the free height. */
+#dialpad
+{
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0dp;
+	gap: 5dp;
+	margin-bottom: 10dp;
+}
+
+.dial-row
+{
+	display: flex;
+	flex-direction: row;
+	flex: 1;
+	min-height: 0dp;
+	gap: 6dp;
+}
+
+.dial-row button
+{
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	flex: 1;
+	min-width: 0dp;
+	border: 1dp #3a434b;
+	border-bottom-width: 3dp;
+	border-radius: 4dp;
+	background-color: #fdfdfb;
+}
+
+.dial-row button:hover
+{
+	background-color: #f2faf8;
+	border-color: #2b7a70;
+}
+
+/* Pressed: the key sinks by its 2dp bottom edge. */
+.dial-row button:active
+{
+	margin-top: 2dp;
+	border-bottom-width: 1dp;
+	background-color: #d3ebe5;
+	border-color: #2b7a70;
+}
+
+.digit
+{
+	display: block;
+	height: 22dp;
+	line-height: 22dp;
+	font-family: "Consolas";
+	font-size: 20dp;
+	color: #22292f;
+}
+
+.letters
+{
+	display: block;
+	height: 11dp;
+	line-height: 11dp;
+	font-family: "Consolas";
+	font-size: 9dp;
+	font-weight: bold;
+	letter-spacing: 1.5dp;
+	color: #8a959d;
+}
+
+.dial-row button:active .digit   { color: #1b5e55; }
+.dial-row button:active .letters { color: #2b7a70; }
+
+/* R / + / C: the function row under the digits, a quieter key. */
+.fn-row button
+{
+	background-color: #eef1ee;
+}
+
+.fn-row .digit
+{
+	color: #2b7a70;
+	font-weight: bold;
+}
+
+.fn-row .letters
+{
+	letter-spacing: 1dp;
+}
+
+/* R / + / C during a call: the number cannot change. */
+.fn-row button.disabled,
+.fn-row button.disabled:hover,
+.fn-row button.disabled:active
+{
+	margin-top: 0dp;
+	border-color: #c6ced3;
+	border-bottom-width: 3dp;
+	background-color: #f2f4f1;
+}
+
+.fn-row button.disabled .digit,
+.fn-row button.disabled .letters
+{
+	color: #b6c0c7;
+}
+
+/* Call controls: one of the three rows is visible at a time. */
+.controls
+{
+	display: flex;
+	flex-direction: row;
+	flex-shrink: 0;
+	gap: 10dp;
+	height: 42dp;
+}
+
+.controls button
+{
+	flex: 1;
+	height: 42dp;
+	padding-top: 1dp; /* optical: Consolas sits high */
+	line-height: 38dp;
+	border: 1dp #3a434b;
+	border-bottom-width: 3dp;
+	border-radius: 4dp;
+	background-color: #fdfdfb;
+	font-family: "Consolas";
+	font-size: 14dp;
+	font-weight: bold;
+	letter-spacing: 2dp;
+	text-transform: uppercase;
+	color: #22292f;
+}
+
+.controls button:active
+{
+	height: 40dp;
+	margin-top: 2dp;
+	border-bottom-width: 1dp;
+}
+
+#call_btn,
+#accept_btn
+{
+	background-color: #d3ebe5;
+	border-color: #2b7a70;
+	color: #1b5e55;
+}
+
+#call_btn:hover,
+#accept_btn:hover
+{
+	background-color: #c2e3db;
+}
+
+#call_btn:active,
+#accept_btn:active
+{
+	background-color: #aed8ce;
+}
+
+#hangup_btn,
+#reject_btn
+{
+	flex: 1.4;
+	background-color: #b8432f;
+	border-color: #7f2a1c;
+	color: #ffffff;
+}
+
+#hangup_btn:hover,
+#reject_btn:hover
+{
+	background-color: #a73a28;
+}
+
+#hangup_btn:active,
+#reject_btn:active
+{
+	background-color: #93311f;
+}
+
+#mute_btn:hover
+{
+	background-color: #eceee9;
+}
+
+#mute_btn:active
+{
+	background-color: #d5dbdf;
+}
+
+/* Muted: amber, so the state is visible at a glance. */
+#mute_btn.on
+{
+	background-color: #f9e6c4;
+	border-color: #a8741c;
+	color: #7a5210;
+}
+
+#mute_btn.on:hover
+{
+	background-color: #f4dbad;
+}
+
+/* Speaker / microphone level: icon (mute toggle) | slider | percent.
+   The Windows endpoint volume of the device: system-wide. */
+.levels
+{
+	display: flex;
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: 4dp;
+	margin-top: 10dp;
+}
+
+.level-row
+{
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	height: 26dp;
+}
+
+.level-icon
+{
+	flex-shrink: 0;
+	width: 30dp;
+	height: 24dp;
+	margin-right: 10dp;
+	border: 1dp #c3cbd1;
+	border-radius: 3dp;
+	background-color: #fdfdfb;
+	decorator: image(speaker.tga);
+	image-color: #2b7a70;
+}
+
+.level-row.mic .level-icon
+{
+	decorator: image(mic.tga);
+}
+
+.level-icon:hover
+{
+	border-color: #2b7a70;
+	background-color: #f2faf8;
+}
+
+.level-row.muted .level-icon
+{
+	border-color: #c4523f;
+	background-color: #f6ebe7;
+	decorator: image(speaker_off.tga);
+	image-color: #b4402f;
+}
+
+.level-row.mic.muted .level-icon
+{
+	decorator: image(mic_off.tga);
+}
+
+/* No device (or it cannot be read): everything greyed. */
+.level-row.unavailable .level-icon
+{
+	border-color: #dde2e4;
+	image-color: #b6c0c7;
+}
+
+/* Range geometry (RmlUi WidgetSlider): the track is placed at its own
+   margin-top, the progress at the track's offset plus its margin, the
+   thumb at its own margin-top. Thumb centre = track centre = 10dp:
+   track 8 + 4/2, thumb 4 + 12/2 (10dp content + 1dp border each side).
+   Multiples of 4dp are whole pixels at 100/125/150/200%. */
+input.range
+{
+	flex: 1;
+	min-width: 0dp;
+	height: 20dp;
+}
+
+input.range slidertrack
+{
+	margin-top: 8dp;
+	height: 4dp;
+	border-radius: 2dp;
+	background-color: #d5dbdf;
+}
+
+input.range sliderprogress
+{
+	margin-top: 0dp;
+	height: 4dp;
+	border-radius: 2dp;
+	background-color: #2b7a70;
+}
+
+input.range sliderbar
+{
+	box-sizing: content-box;
+	width: 10dp;
+	height: 10dp;
+	margin-top: 4dp;
+	margin-left: -6dp;
+	margin-right: -6dp;
+	border: 1dp #2b7a70;
+	border-radius: 6dp;
+	background-color: #fdfdfb;
+}
+
+input.range sliderbar:hover,
+input.range slidertrack:hover + sliderbar
+{
+	background-color: #d3ebe5;
+}
+
+input.range sliderbar:active,
+input.range slidertrack:active + sliderbar
+{
+	background-color: #aed8ce;
+}
+
+input.range sliderarrowdec,
+input.range sliderarrowinc
+{
+	width: 0dp;
+	height: 0dp;
+}
+
+.level-row.muted sliderprogress,
+.level-row.unavailable sliderprogress
+{
+	background-color: #a9b3ba;
+}
+
+.level-row.muted sliderbar,
+.level-row.unavailable sliderbar
+{
+	border-color: #a9b3ba;
+}
+
+.level-value
+{
+	display: block;
+	flex-shrink: 0;
+	width: 34dp;
+	margin-left: 10dp;
+	text-align: right;
+	font-family: "Consolas";
+	font-size: 11dp;
+	font-weight: bold;
+	color: #4c565f;
+}
+
+/* DND / AA / CONF / REC: small toggles, state by class. */
+.toggles
+{
+	display: flex;
+	flex-direction: row;
+	flex-shrink: 0;
+	gap: 6dp;
+	height: 24dp;
+	margin-top: 8dp;
+}
+
+.toggles button
+{
+	flex: 1;
+	height: 24dp;
+	padding-top: 1dp; /* optical: Consolas sits high */
+	line-height: 22dp;
+	border: 1dp #a9b3ba;
+	border-radius: 3dp;
+	background-color: #fdfdfb;
+	font-family: "Consolas";
+	font-size: 10dp;
+	font-weight: bold;
+	letter-spacing: 1.5dp;
+	color: #66727b;
+}
+
+.toggles button:hover
+{
+	border-color: #2b7a70;
+	color: #22292f;
+}
+
+#tog_aa.on
+{
+	border-color: #2b7a70;
+	background-color: #d3ebe5;
+	color: #1b5e55;
+}
+
+#tog_dnd.on
+{
+	border-color: #a8741c;
+	background-color: #f9e6c4;
+	color: #7a5210;
+}
+
+#tog_rec.on
+{
+	border-color: #7f2a1c;
+	background-color: #b8432f;
+	color: #ffffff;
+}
+
+.toggles button.disabled,
+.toggles button.disabled:hover
+{
+	border-color: #dde2e4;
+	background-color: #f2f4f1;
+	color: #b6c0c7;
+}
+
+/* ---------------------------------------------------------- account page */
+
+.scroll-body
+{
+	overflow-y: auto;
+	padding-right: 8dp;
+}
+
+.segmented
+{
+	display: flex;
+	flex-direction: row;
+	gap: 6dp;
+}
+
+#transport_udp,
+#transport_tcp
+{
+	flex: 1;
+	height: 28dp;
+	padding-top: 1dp; /* optical: Consolas sits high */
+	line-height: 26dp;
+	border: 1dp #3a434b;
+	border-radius: 2dp;
+	background-color: #fdfdfb;
+	font-family: "Consolas";
+	font-size: 11dp;
+	font-weight: bold;
+	letter-spacing: 1.5dp;
+	color: #66727b;
+}
+
+#transport_udp:hover,
+#transport_tcp:hover
+{
+	background-color: #f2faf8;
+	color: #22292f;
+}
+
+#transport_udp:active,
+#transport_tcp:active
+{
+	background-color: #c2e3db;
+}
+
+#transport_udp.selected,
+#transport_tcp.selected
+{
+	background-color: #d3ebe5;
+	border-color: #2b7a70;
+	color: #1b5e55;
+}
+
+/* Device save errors and similar, under the device choosers; no box, so
+   it is invisible when empty. */
+#form_error
+{
+	margin-top: 8dp;
+	white-space: pre-line;
+	font-family: "Segoe UI";
+	font-size: 12dp;
+	font-weight: bold;
+	color: #b4402f;
+}
+
+/* Account list: one row per account; the active one has the teal bar,
+   the ACTIVE badge and its registration status. */
+.sec .small-btn
+{
+	margin-left: 8dp;
+}
+
+#account_new
+{
+	border-color: #2b7a70;
+	background-color: #d3ebe5;
+	color: #1b5e55;
+}
+
+#account_new:hover  { background-color: #c2e3db; }
+#account_new:active { background-color: #aed8ce; }
+
+#account_list,
+#account_empty
+{
+	border: 1dp #3a434b;
+	border-radius: 2dp;
+	background-color: #fdfdfb;
+}
+
+#account_list.hidden
+{
+	display: none;
+}
+
+#account_empty
+{
+	display: none;
+	padding: 14dp 10dp;
+	text-align: center;
+	font-family: "Consolas";
+	font-size: 11dp;
+	font-weight: bold;
+	letter-spacing: 1dp;
+	color: #98a2a9;
+}
+
+#account_empty.shown
+{
+	display: block;
+}
+
+.acct-item
+{
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 6dp 10dp 6dp 7dp;
+	border-left: 3dp #fdfdfb00;
+	border-bottom: 1dp #e7eaeb;
+}
+
+.acct-item:hover
+{
+	background-color: #eef6f4;
+}
+
+.acct-item.active,
+.acct-item.active:hover
+{
+	border-left-color: #2b7a70;
+	background-color: #e3f1ed;
+}
+
+.acct-dot
+{
+	flex-shrink: 0;
+	box-sizing: border-box;
+	width: 12dp;
+	height: 12dp;
+	margin-right: 12dp;
+	border: 1px #a7b0b6;
+	border-radius: 6dp;
+	background-color: #a7b0b600;
+}
+
+.acct-dot.online      { background-color: #3c9a6a; border-color: #2c7a52; }
+.acct-dot.registering { background-color: #d69a2c; border-color: #a8741c; }
+.acct-dot.offline     { background-color: #c4523f; border-color: #993b2c; }
+
+.acct-status
+{
+	height: 15dp;
+	line-height: 15dp;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-family: "Consolas";
+	font-size: 10dp;
+	font-weight: bold;
+	letter-spacing: 0.5dp;
+	color: #76828b;
+}
+
+.acct-status.online      { color: #2c7a52; }
+.acct-status.registering { color: #9a6a12; }
+.acct-status.offline     { color: #b4402f; }
+
+.acct-badge
+{
+	flex-shrink: 0;
+	margin-left: 8dp;
+	padding: 1dp 6dp 0dp 6dp; /* optical: Consolas sits high */
+	height: 15dp;
+	line-height: 15dp;
+	border: 1dp #2b7a70;
+	border-radius: 2dp;
+	background-color: #2b7a70;
+	font-family: "Consolas";
+	font-size: 9dp;
+	font-weight: bold;
+	letter-spacing: 1dp;
+	color: #ffffff;
+}
+
+.list-hint
+{
+	margin-top: 6dp;
+	text-align: center;
+	font-family: "Segoe UI";
+	font-size: 11dp;
+	color: #98a2a9;
+}
+
+#devices_hint
+{
+	display: none;
+	margin-bottom: 8dp;
+	font-family: "Segoe UI";
+	font-size: 12dp;
+	color: #9a6a12;
+}
+
+#devices_hint.shown
+{
+	display: block;
+}
+
+/* MCP server section (Settings tab). */
+
+
+/* A small Consolas button as tall as an input (28dp). */
+.small-btn
+{
+	flex-shrink: 0;
+	height: 28dp;
+	margin-left: 6dp;
+	padding: 1dp 7dp 0dp 7dp; /* optical: Consolas sits high */
+	line-height: 26dp;
+	border: 1dp #3a434b;
+	border-radius: 2dp;
+	background-color: #fdfdfb;
+	font-family: "Consolas";
+	font-size: 10dp;
+	font-weight: bold;
+	letter-spacing: 0.5dp;
+	text-transform: uppercase;
+	color: #4c565f;
+}
+
+.small-btn:hover  { background-color: #f2faf8; border-color: #2b7a70; color: #1b5e55; }
+.small-btn:active { background-color: #d3ebe5; }
+
+.small-btn.disabled,
+.small-btn.disabled:hover,
+.small-btn.disabled:active
+{
+	border-color: #dde2e4;
+	background-color: #f2f4f1;
+	color: #b6c0c7;
+}
+
+/* ---- Settings groups (OpenPencil's pattern): a bordered group of rows split
+   by hairlines; each row is a label (with an optional muted hint) on the left
+   and one control on the right; every row has the same height and right edge. */
+.set-group
+{
+	border: 1dp #c3cbd1;
+	border-radius: 3dp;
+	background-color: #fdfdfb;
+}
+
+.set-group + .set-group
+{
+	margin-top: 10dp;
+}
+
+.set-row
+{
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	height: 46dp;
+	padding: 0dp 10dp;
+}
+
+/* Between rows: a hairline, whole pixels at any scale (see .sec-rule). */
+.set-row + .set-row
+{
+	border-top: 1px #e1e5e8;
+}
+
+.set-text
+{
+	position: relative;
+	top: -1dp; /* optical: Segoe UI sits low (measured +1..1.6 px at 125%) */
+	display: block;
+	flex: 1;
+	min-width: 0dp;
+	margin-right: 10dp;
+}
+
+.set-label
+{
+	display: block;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-family: "Segoe UI";
+	font-size: 13dp;
+	line-height: 17dp;
+	color: #22292f;
+}
+
+.set-hint
+{
+	display: block;
+	margin-top: 1dp;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-family: "Segoe UI";
+	font-size: 11dp;
+	line-height: 14dp;
+	color: #76828b;
+}
+
+.set-hint.error
+{
+	color: #b4402f;
+}
+
+/* A chooser on the right of a row; long names end in an ellipsis, the
+   popup (right-aligned, wider) shows them in full. */
+.set-select
+{
+	flex: 0 0 196dp;
+	width: 196dp;
+}
+
+.set-select #mic_popup,
+.set-select #speaker_popup
+{
+	left: auto;
+	right: 0dp;
+	width: 300dp;
+}
+
+/* Status row: a dot and one word (Running / Stopped / the error). */
+.set-status
+{
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+}
+
+#mcp_dot
+{
+	display: block;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	width: 8dp;
+	height: 8dp;
+	margin-right: 8dp;
+	border: 1px #a7b0b6;
+	border-radius: 4dp;
+}
+
+#mcp_dot.running { background-color: #3c9a6a; border-color: #2c7a52; }
+#mcp_dot.error   { background-color: #c4523f; border-color: #993b2c; }
+
+#mcp_status
+{
+	display: block;
+	flex: 1;
+	min-width: 0dp;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-family: "Segoe UI";
+	font-size: 13dp;
+	line-height: 17dp;
+	color: #22292f;
+}
+
+#mcp_status.error { color: #b4402f; }
+
+/* A toggle switch made from the checkbox input: track + round knob. */
+input.checkbox.switch
+{
+	flex-shrink: 0;
+	width: 36dp;
+	height: 20dp;
+	decorator: image(switch_off.tga fill);
+}
+
+input.checkbox.switch:checked
+{
+	decorator: image(switch_on.tga fill);
+}
+
+/* The port: a short field on the right; red when the value is refused. */
+#mcp_port
+{
+	flex: 0 0 72dp;
+	width: 72dp;
+	text-align: right;
+}
+
+#mcp_port.invalid,
+#mcp_port.invalid:hover,
+#mcp_port.invalid:focus
+{
+	border-color: #b4402f;
+	background-color: #fdf3f1;
+}
+
+/* A read-only value with icon buttons inside its box. */
+.copy-field
+{
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex: 1;
+	min-width: 0dp;
+	box-sizing: border-box;
+	height: 28dp;
+	padding: 0dp 2dp 0dp 8dp;
+	border: 1dp #c3cbd1;
+	border-radius: 2dp;
+	background-color: #ffffff;
+}
+
+.copy-value
+{
+	position: relative;
+	top: 1dp; /* optical: Consolas sits high */
+	display: block;
+	flex: 1;
+	min-width: 0dp;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-family: "Consolas";
+	font-size: 11dp;
+	color: #22292f;
+}
+
+.copy-field.muted
+{
+	background-color: #f2f4f1;
+	border-color: #dde2e4;
+}
+
+.copy-field.muted .copy-value
+{
+	color: #a3adb4;
+}
+
+/* Icon buttons: a 24dp hit area, a 14dp glyph (padding + content-box). */
+.icon-btn
+{
+	flex-shrink: 0;
+	width: 24dp;
+	height: 24dp;
+	padding: 5dp;
+	margin-left: 2dp;
+	border-radius: 2dp;
+	image-color: #66727b;
+}
+
+.icon-btn:hover  { background-color: #eef6f4; image-color: #1b5e55; }
+.icon-btn:active { background-color: #d3ebe5; }
+
+.icon-btn.copy    { decorator: image(copy.tga contain) content-box; }
+.icon-btn.eye     { decorator: image(eye.tga contain) content-box; }
+.icon-btn.eye.on  { decorator: image(eye_off.tga contain) content-box; }
+.icon-btn.refresh { decorator: image(refresh.tga contain) content-box; }
+
+/* Copied: a check mark for about 1.5 s. */
+.icon-btn.done,
+.icon-btn.done:hover
+{
+	decorator: image(check.tga contain) content-box;
+	image-color: #2b7a70;
+}
+
+/* Regenerate asks for a second click within 3 s: it cuts off clients. */
+.icon-btn.armed,
+.icon-btn.armed:hover
+{
+	background-color: #f6ebe7;
+	image-color: #b4402f;
+}
+
+.copy-field.muted .icon-btn
+{
+	image-color: #b6c0c7;
+}
+
+#mcp_token_row
+{
+	display: none; /* class "shown" while a token is required */
+}
+
+/* The port is shown only to fix it: when it stopped the server, or when it
+   is not the default (8765) and may need putting back. */
+#mcp_port_row
+{
+	display: none;
+}
+
+#mcp_token_row.shown,
+#mcp_port_row.shown
+{
+	display: flex;
+}
+
+#mcp_error
+{
+	margin-bottom: 6dp;
+	font-family: "Segoe UI";
+	font-size: 12dp;
+	font-weight: bold;
+	color: #b4402f;
+}
+
+
+
+#mcp_copy_config
+{
+	width: 100%;
+	height: 32dp;
+	margin-top: 12dp;
+	padding-top: 1dp; /* optical: Consolas sits high */
+	line-height: 28dp;
+	border: 1dp #2b7a70;
+	border-bottom-width: 3dp;
+	border-radius: 3dp;
+	background-color: #d3ebe5;
+	font-family: "Consolas";
+	font-size: 11dp;
+	font-weight: bold;
+	letter-spacing: 1dp;
+	text-transform: uppercase;
+	color: #1b5e55;
+}
+
+#mcp_copy_config:hover  { background-color: #c2e3db; }
+#mcp_copy_config:active { background-color: #aed8ce; height: 30dp; margin-top: 14dp; border-bottom-width: 1dp; }
+
+#mcp_copy_config.disabled,
+#mcp_copy_config.disabled:hover,
+#mcp_copy_config.disabled:active
+{
+	height: 32dp;
+	margin-top: 12dp;
+	border-color: #dde2e4;
+	border-bottom-width: 3dp;
+	background-color: #f2f4f1;
+	color: #b6c0c7;
+}
+
+.mcp-note
+{
+	margin-top: 8dp;
+}
+
+/* ------------------------------------------------------------- logs page */
+
+.logs-body
+{
+	display: flex;
+	flex-direction: column;
+}
+
+.logs-toolbar
+{
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	height: 22dp;
+	margin-bottom: 8dp;
+}
+
+#clear_logs
+{
+	flex-shrink: 0;
+	height: 22dp;
+	margin-left: 8dp;
+	padding: 1dp 10dp 0dp 10dp; /* optical: Consolas sits high */
+	line-height: 20dp;
+	border: 1dp #3a434b;
+	border-radius: 2dp;
+	background-color: #fdfdfb;
+	font-family: "Consolas";
+	font-size: 10dp;
+	font-weight: bold;
+	letter-spacing: 1dp;
+	text-transform: uppercase;
+	color: #4c565f;
+}
+
+#clear_logs:hover  { background-color: #f1ede6; border-color: #a8432f; color: #9a3523; }
+#clear_logs:active { background-color: #e9e2d9; }
+
+#logs
+{
+	flex: 1;
+	min-height: 0dp;
+	overflow-y: auto;
+	padding: 3dp 0dp;
+	border: 1dp #3a434b;
+	border-radius: 2dp;
+	background-color: #fdfdfb;
+	font-family: "Consolas";
+	font-size: 11dp;
+	line-height: 15dp;
+	color: #2f363c;
+}
+
+.log-line
+{
+	padding: 2dp 8dp;
+	border-bottom: 1dp #e7eaeb;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.log-line:nth-child(even)
+{
+	background-color: #f3f5f2;
+}
+
+.log-line:hover
+{
+	background-color: #eef6f4;
+}
+
+/* ---------------------------------------------------------- history page */
+
+.history-body
+{
+	display: flex;
+	flex-direction: column;
+}
+
+/* Search box with a clear button inside its right edge. */
+.search
+{
+	position: relative;
+	flex-shrink: 0;
+}
+
+#history_search,
+#contact_search
+{
+	width: 100%;
+	padding-right: 30dp;
+}
+
+#history_search_clear,
+#contact_search_clear
+{
+	display: none; /* class "shown" while there is a search */
+	position: absolute;
+	top: 4dp;
+	right: 4dp;
+	width: 20dp;
+	height: 20dp;
+	line-height: 18dp;
+	border-radius: 2dp;
+	font-family: "Segoe UI";
+	font-size: 15dp;
+	color: #76828b;
+}
+
+#history_search_clear.shown,
+#contact_search_clear.shown  { display: block; }
+#history_search_clear:hover,
+#contact_search_clear:hover  { background-color: #eceee9; color: #22292f; }
+#history_search_clear:active,
+#contact_search_clear:active { background-color: #d5dbdf; }
+
+.sec-count
+{
+	display: block;
+	flex-shrink: 0;
+	margin-left: 8dp;
+	font-family: "Consolas";
+	font-size: 11dp;
+	font-weight: bold;
+	letter-spacing: 1dp;
+	white-space: nowrap;
+	color: #76828b;
+}
+
+#history_list,
+#history_empty,
+#contact_list,
+#contact_empty
+{
+	flex: 1;
+	min-height: 0dp;
+	border: 1dp #3a434b;
+	border-radius: 2dp;
+	background-color: #fdfdfb;
+}
+
+#history_list,
+#contact_list
+{
+	overflow-y: auto;
+}
+
+#history_list.hidden,
+#contact_list.hidden
+{
+	display: none;
+}
+
+#history_empty,
+#contact_empty
+{
+	display: none; /* class "shown" replaces the list when nothing matches */
+	padding-top: 48dp;
+	text-align: center;
+	font-family: "Consolas";
+	font-size: 11dp;
+	font-weight: bold;
+	letter-spacing: 1dp;
+	color: #98a2a9;
+}
+
+/* One call: arrow | name over number | time over duration or result. */
+#history_empty.shown,
+#contact_empty.shown
+{
+	display: block;
+}
+
+.hist-row
+{
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	height: 42dp;
+	padding: 0dp 10dp 0dp 7dp;
+	border-left: 3dp #fdfdfb00;
+	border-bottom: 1dp #e7eaeb;
+}
+
+.hist-row:hover
+{
+	background-color: #eef6f4;
+}
+
+.hist-row.selected,
+.hist-row.selected:hover
+{
+	border-left-color: #2b7a70;
+	background-color: #e3f1ed;
+}
+
+.hist-icon
+{
+	flex-shrink: 0;
+	width: 14dp;
+	height: 14dp;
+	margin-right: 10dp;
+	decorator: image(arrow_out.tga);
+	image-color: #46658a;
+}
+
+.hist-row.in .hist-icon
+{
+	decorator: image(arrow_in.tga);
+	image-color: #3c9a6a;
+}
+
+.hist-row.missed .hist-icon
+{
+	decorator: image(arrow_in.tga);
+	image-color: #b4402f;
+}
+
+.hist-main
+{
+	flex: 1;
+	min-width: 0dp;
+}
+
+.hist-name
+{
+	height: 19dp;
+	line-height: 19dp;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-family: "Segoe UI";
+	font-size: 13dp;
+	color: #22292f;
+}
+
+.hist-row.missed .hist-name
+{
+	color: #b4402f;
+}
+
+.hist-number,
+.hist-time,
+.hist-result
+{
+	height: 15dp;
+	line-height: 15dp;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-family: "Consolas";
+	font-size: 11dp;
+	color: #76828b;
+}
+
+.hist-meta
+{
+	flex-shrink: 0;
+	max-width: 120dp;
+	margin-left: 10dp;
+	text-align: right;
+}
+
+.hist-time
+{
+	height: 19dp;
+	line-height: 19dp;
+	color: #4c565f;
+}
+
+.hist-result
+{
+	font-size: 10dp;
+	font-weight: bold;
+	letter-spacing: 0.5dp;
+	text-transform: uppercase;
+}
+
+.hist-result.answered { color: #1b5e55; text-transform: none; font-size: 11dp; font-weight: normal; }
+.hist-result.missed,
+.hist-result.failed   { color: #b4402f; }
+
+.history-hint
+{
+	flex-shrink: 0;
+	margin-top: 8dp;
+	text-align: center;
+	white-space: nowrap;
+	font-family: "Segoe UI";
+	font-size: 11dp;
+	color: #98a2a9;
+}
+
+/* Right-click menus: popups placed at the cursor by bridge.cpp (left/top). */
+.ctx-menu
+{
+	display: none;
+	flex-direction: column;
+	position: absolute;
+	left: 0dp;
+	top: 0dp;
+	width: 188dp;
+	box-sizing: border-box;
+	padding: 0dp 0dp 3dp 0dp;
+	border: 1dp #3a434b;
+	background-color: #fdfdfb;
+	box-shadow: #3a434b40 3dp 3dp 0dp;
+	z-index: 50;
+}
+
+.menu-title
+{
+	flex-shrink: 0;
+	height: 23dp;
+	line-height: 23dp;
+	margin-bottom: 3dp;
+	padding: 1dp 10dp 0dp 12dp; /* optical: Consolas sits high */
+	border-bottom: 1dp #c9d0d5;
+	background-color: #eceee9;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-family: "Consolas";
+	font-size: 11dp;
+	font-weight: bold;
+	letter-spacing: 0.5dp;
+	color: #4c565f;
+}
+
+.menu-item
+{
+	flex-shrink: 0;
+	height: 26dp;
+	line-height: 26dp;
+	padding: 0dp 10dp 2dp 9dp; /* optical: Segoe UI sits low; 28dp in all */
+	border-left: 3dp #fdfdfb00;
+	white-space: nowrap;
+	font-family: "Segoe UI";
+	font-size: 13dp;
+	color: #22292f;
+}
+
+.menu-item:hover
+{
+	border-left-color: #2b7a70;
+	background-color: #eef6f4;
+}
+
+.menu-item:active
+{
+	background-color: #d3ebe5;
+}
+
+/* Not available yet (contacts are step 7). */
+.menu-item.disabled,
+.menu-item.disabled:hover,
+.menu-item.disabled:active
+{
+	border-left-color: #fdfdfb00;
+	background-color: #fdfdfb00;
+	color: #a3adb4;
+}
+
+.menu-sep
+{
+	flex-shrink: 0;
+	height: 1dp;
+	margin: 3dp 0dp;
+	background-color: #dde2e4;
+}
+
+.menu-item.danger
+{
+	color: #9a3523;
+}
+
+.menu-item.danger:hover
+{
+	border-left-color: #b4402f;
+	background-color: #f6ebe7;
+}
+
+/* "Clear history" asks for a second click before it clears. */
+.menu-item.danger.armed,
+.menu-item.danger.armed:hover
+{
+	border-left-color: #7f2a1c;
+	background-color: #b8432f;
+	color: #ffffff;
+	font-weight: bold;
+}
+
+/* --------------------------------------------------------- contacts page */
+
+/* Search box and the "+ New" button on one row. */
+.toolbar-row
+{
+	display: flex;
+	flex-direction: row;
+	align-items: flex-start;
+	flex-shrink: 0;
+	gap: 8dp;
+}
+
+.toolbar-row .search
+{
+	flex: 1;
+	min-width: 0dp;
+}
+
+#contact_new
+{
+	flex-shrink: 0;
+	height: 28dp;
+	padding: 1dp 12dp 0dp 12dp; /* optical: Consolas sits high */
+	line-height: 24dp;
+	border: 1dp #2b7a70;
+	border-bottom-width: 3dp;
+	border-radius: 3dp;
+	background-color: #d3ebe5;
+	font-family: "Consolas";
+	font-size: 11dp;
+	font-weight: bold;
+	letter-spacing: 1dp;
+	text-transform: uppercase;
+	color: #1b5e55;
+}
+
+#contact_new:hover  { background-color: #c2e3db; }
+#contact_new:active { background-color: #aed8ce; height: 26dp; margin-top: 2dp; border-bottom-width: 1dp; }
+
+/* One contact: initials | name over number | star when starred. */
+.contact-row
+{
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	height: 42dp;
+	padding: 0dp 10dp 0dp 7dp;
+	border-left: 3dp #fdfdfb00;
+	border-bottom: 1dp #e7eaeb;
+}
+
+.contact-row:hover
+{
+	background-color: #eef6f4;
+}
+
+.contact-row.selected,
+.contact-row.selected:hover
+{
+	border-left-color: #2b7a70;
+	background-color: #e3f1ed;
+}
+
+/* A 26 x 26 padding box inside a 1dp border. The 26dp line box starts
+   1dp down: a line box centres ascent + descent, so capitals (no
+   descenders) would sit about 1dp high; measured on screenshots. */
+.avatar
+{
+	flex-shrink: 0;
+	box-sizing: content-box;
+	width: 26dp;
+	height: 25dp;
+	padding-top: 1dp;
+	margin-right: 10dp;
+	border: 1dp #9fb2c8;
+	border-radius: 14dp;
+	background-color: #dfe7ec;
+	text-align: center;
+	white-space: nowrap;
+	line-height: 26dp;
+	font-family: "Consolas";
+	font-size: 11dp;
+	font-weight: bold;
+	color: #46658a;
+}
+
+.contact-row.starred .avatar
+{
+	border-color: #d2b67a;
+	background-color: #f7eed9;
+	color: #9a6a12;
+}
+
+/* No letter in the name (digits only, empty): a person icon. */
+.avatar.noletter
+{
+	decorator: image(person.tga contain);
+	image-color: #46658a;
+}
+
+.contact-row.starred .avatar.noletter
+{
+	image-color: #9a6a12;
+}
+
+.contact-star
+{
+	display: none;
+	flex-shrink: 0;
+	width: 14dp;
+	height: 14dp;
+	margin-left: 8dp;
+	decorator: image(star.tga);
+	image-color: #d69a2c;
+}
+
+.contact-row.starred .contact-star
+{
+	display: block;
+}
+
+/* History rows that match a contact show its name in this colour. */
+.hist-row.contact .hist-name
+{
+	color: #1b5e55;
+	font-weight: bold;
+}
+
+.hist-row.contact.missed .hist-name
+{
+	color: #b4402f;
+}
+
+/* ----------------------------------------------------------- contact card */
+
+/* A dimmed overlay with a card centred on it (contact card, account
+   card); C++ switches display between flex and none. */
+.overlay
+{
+	display: none;
+	flex-direction: column;
+	justify-content: center;
+	position: absolute;
+	left: 0dp;
+	top: 0dp;
+	width: 100%;
+	height: 100%;
+	box-sizing: border-box;
+	padding: 0dp 22dp 40dp 20dp;
+	background-color: #22292f66;
+	z-index: 60;
+}
+
+.card
+{
+	display: flex;
+	flex-direction: column;
+	flex-shrink: 0;
+	background-color: #f8f8f5;
+	border: 1dp #3a434b;
+	box-shadow: #22292f55 4dp 4dp 0dp;
+}
+
+/* Content height: the card is as tall as its three fields. */
+.card-body
+{
+	flex: 0 0 auto;
+	padding-bottom: 6dp;
+}
+
+.field-row input.checkbox
+{
+	flex: 0 0 18dp;
+	width: 18dp;
+	height: 18dp;
+	border: 1dp #3a434b;
+	border-radius: 2dp;
+	background-color: #ffffff;
+}
+
+.field-row input.checkbox:hover
+{
+	border-color: #2b7a70;
+}
+
+.field-row input.checkbox:checked
+{
+	border-color: #2b7a70;
+	background-color: #2b7a70;
+	decorator: image(check.tga);
+	image-color: #ffffff;
+}
+
+.check-note
+{
+	flex: 1;
+	min-width: 0dp;
+	margin-left: 10dp;
+	white-space: nowrap;
+	font-family: "Segoe UI";
+	font-size: 12dp;
+	color: #76828b;
+}
+
+/* Under the fields, above the buttons; empty (and so invisible) when fine. */
+#card_error,
+#acard_error
+{
+	flex-shrink: 0;
+	padding: 0dp 12dp 8dp 12dp;
+	white-space: pre-line;
+	font-family: "Segoe UI";
+	font-size: 12dp;
+	font-weight: bold;
+	color: #b4402f;
+}
+
+.card-actions
+{
+	display: flex;
+	flex-direction: row;
+	flex-shrink: 0;
+	gap: 8dp;
+	padding: 10dp 12dp 12dp 12dp;
+	border-top: 1dp #c9d0d5;
+	background-color: #eceee9;
+}
+
+#card_cancel,
+#card_ok,
+#acard_cancel,
+#acard_ok
+{
+	flex: 1;
+	height: 34dp;
+	padding-top: 1dp; /* optical: Consolas sits high */
+	line-height: 30dp;
+	border: 1dp #3a434b;
+	border-bottom-width: 3dp;
+	border-radius: 3dp;
+	font-family: "Consolas";
+	font-size: 12dp;
+	font-weight: bold;
+	letter-spacing: 1.5dp;
+	text-transform: uppercase;
+}
+
+#card_cancel, #acard_cancel             { background-color: #fdfdfb; color: #4c565f; }
+#card_cancel:hover, #acard_cancel:hover { background-color: #f1f2ee; }
+#card_ok, #acard_ok                     { background-color: #d3ebe5; border-color: #2b7a70; color: #1b5e55; }
+#card_ok:hover, #acard_ok:hover         { background-color: #c2e3db; }
+#card_ok:active, #acard_ok:active       { background-color: #aed8ce; }
+
+#card_cancel:active,
+#card_ok:active,
+#acard_cancel:active,
+#acard_ok:active
+{
+	height: 32dp;
+	margin-top: 2dp;
+	border-bottom-width: 1dp;
+}
+
+/* ------------------------------------------------------------ status bar */
+
+#statusbar
+{
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	height: 24dp;
+	padding-top: 2dp; /* optical: Consolas sits high (the dot moves with it) */
+	box-sizing: border-box;
+	border-top: 1dp #3a434b;
+	background-color: #eceee9;
+	font-family: "Consolas";
+	font-size: 11dp;
+	line-height: 14dp;
+	color: #4c565f;
+}
+
+.sb-state
+{
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	padding: 0dp 10dp;
+}
+
+/* Dots: border-box sizes in multiples of 4dp and a 1px ring, so they are
+   whole pixels, and round, at 100/125/150/200%. */
+#status_dot
+{
+	flex-shrink: 0;
+	box-sizing: border-box;
+	width: 8dp;
+	height: 8dp;
+	margin-right: 7dp;
+	border: 1px #a7b0b6;
+	border-radius: 4dp;
+	background-color: #a7b0b600;
+}
+
+#status_dot.online      { background-color: #3c9a6a; border-color: #2c7a52; }
+#status_dot.registering { background-color: #d69a2c; border-color: #a8741c; }
+#status_dot.offline     { background-color: #c4523f; border-color: #993b2c; }
+#status_dot.none        { background-color: #a7b0b600; border-color: #98a2a9; }
+
+#status_text
+{
+	white-space: nowrap;
+	font-weight: bold;
+	color: #22292f;
+}
+
+#status_detail
+{
+	flex: 1;
+	min-width: 0dp;
+	padding: 0dp 10dp;
+	border-left: 1dp #c3cbd1;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: #5c6770;
+}
+
+.sb-brand
+{
+	flex-shrink: 0;
+	padding: 0dp 10dp;
+	border-left: 1dp #c3cbd1;
+	font-weight: bold;
+	letter-spacing: 1dp;
+	text-transform: uppercase;
+	color: #98a2a9;
+}

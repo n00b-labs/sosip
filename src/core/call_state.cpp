@@ -11,7 +11,7 @@ void CallStateMachine::reset() {
 }
 
 void CallStateMachine::on_outgoing(const std::string &peer_uri, const std::string &peer_name) {
-    if (state_ != CallState::Idle)
+    if (!idle())
         return;
     state_ = CallState::OutgoingRinging;
     peer_uri_ = peer_uri;
@@ -21,7 +21,7 @@ void CallStateMachine::on_outgoing(const std::string &peer_uri, const std::strin
 }
 
 void CallStateMachine::on_incoming(const std::string &peer_uri, const std::string &peer_name) {
-    if (state_ != CallState::Idle)
+    if (!idle())
         return;
     state_ = CallState::IncomingRinging;
     peer_uri_ = peer_uri;
@@ -67,6 +67,7 @@ void CallStateMachine::on_closed(const std::string &text) {
 void CallStateMachine::on_failed(const std::string &text) {
     if (state_ == CallState::Idle)
         return;
+    muted_ = false;
     state_ = CallState::Failed;
     error_ = text;
 }

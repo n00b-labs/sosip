@@ -1,0 +1,334 @@
+<rml>
+<head>
+<title>sosip</title>
+<link type="text/rcss" href="style.rcss"/>
+</head>
+<body>
+<div id="app">
+  <div id="workspace">
+    <div id="tabbar">
+      <button id="tab_phone" class="active">Phone</button>
+      <button id="tab_history">History</button>
+      <button id="tab_contacts">Contacts</button>
+      <button id="tab_account">Settings</button>
+      <button id="tab_logs">Logs</button>
+    </div>
+
+    <!-- Phone page -->
+    <div id="page_phone" class="page">
+      <div class="panel-body phone-body">
+        <div class="field-row acct-row">
+          <label class="field-label">FROM</label>
+          <div class="select">
+            <button id="acct_btn">No account</button>
+            <div class="chev"></div>
+            <div id="acct_popup"></div>
+          </div>
+        </div>
+
+        <div class="display">
+          <input id="number_input" type="text" placeholder="number or sip:user@host"/>
+          <div id="call_status" class="idle">Ready</div>
+        </div>
+
+        <div id="dialpad">
+          <div class="dial-row">
+            <button id="dial_0"><span class="digit">1</span><span class="letters"></span></button>
+            <button id="dial_1"><span class="digit">2</span><span class="letters">ABC</span></button>
+            <button id="dial_2"><span class="digit">3</span><span class="letters">DEF</span></button>
+          </div>
+          <div class="dial-row">
+            <button id="dial_3"><span class="digit">4</span><span class="letters">GHI</span></button>
+            <button id="dial_4"><span class="digit">5</span><span class="letters">JKL</span></button>
+            <button id="dial_5"><span class="digit">6</span><span class="letters">MNO</span></button>
+          </div>
+          <div class="dial-row">
+            <button id="dial_6"><span class="digit">7</span><span class="letters">PQRS</span></button>
+            <button id="dial_7"><span class="digit">8</span><span class="letters">TUV</span></button>
+            <button id="dial_8"><span class="digit">9</span><span class="letters">WXYZ</span></button>
+          </div>
+          <div class="dial-row">
+            <button id="dial_9"><span class="digit">*</span><span class="letters"></span></button>
+            <button id="dial_10"><span class="digit">0</span><span class="letters"></span></button>
+            <button id="dial_11"><span class="digit">#</span><span class="letters"></span></button>
+          </div>
+          <div class="dial-row fn-row">
+            <button id="key_del"><span class="digit">R</span><span class="letters">DEL</span></button>
+            <button id="key_plus"><span class="digit">+</span><span class="letters">INTL</span></button>
+            <button id="key_clear"><span class="digit">C</span><span class="letters">CLEAR</span></button>
+          </div>
+        </div>
+
+        <div id="controls_idle" class="controls">
+          <button id="call_btn">Call</button>
+        </div>
+        <div id="controls_active" class="controls" style="display:none">
+          <button id="mute_btn">Mute</button>
+          <button id="hangup_btn">Hang up</button>
+        </div>
+        <div id="controls_incoming" class="controls" style="display:none">
+          <button id="accept_btn">Accept</button>
+          <button id="reject_btn">Reject</button>
+        </div>
+
+        <div class="levels">
+          <div id="spk_row" class="level-row">
+            <button id="spk_mute" class="level-icon"></button>
+            <input id="spk_volume" type="range" min="0" max="100" step="1" value="0"/>
+            <span id="spk_value" class="level-value">-</span>
+          </div>
+          <div id="mic_row" class="level-row mic">
+            <button id="mic_mute" class="level-icon"></button>
+            <input id="mic_volume" type="range" min="0" max="100" step="1" value="0"/>
+            <span id="mic_value" class="level-value">-</span>
+          </div>
+        </div>
+
+        <div class="toggles">
+          <button id="tog_dnd">DND</button>
+          <button id="tog_aa">AA</button>
+          <button id="tog_conf" class="disabled">CONF</button>
+          <button id="tog_rec" class="disabled">REC</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- History page -->
+    <div id="page_history" class="page" style="display:none">
+      <div class="panel-body history-body">
+        <div class="search">
+          <input id="history_search" type="text" placeholder="Search name or number"/>
+          <button id="history_search_clear">×</button>
+        </div>
+        <div class="sec history-sec">
+          <span class="sec-label">Calls</span><div class="sec-rule"></div>
+          <span id="history_count" class="sec-count">0</span>
+        </div>
+        <div id="history_list"></div>
+        <div id="history_empty">No calls yet</div>
+        <div class="history-hint">Click: to dialer · double-click: call · right-click: menu</div>
+      </div>
+    </div>
+
+    <!-- Contacts page -->
+    <div id="page_contacts" class="page" style="display:none">
+      <div class="panel-body history-body">
+        <div class="toolbar-row">
+          <div class="search">
+            <input id="contact_search" type="text" placeholder="Search contacts"/>
+            <button id="contact_search_clear">×</button>
+          </div>
+          <button id="contact_new">+ New</button>
+        </div>
+        <div class="sec history-sec">
+          <span class="sec-label">Address book</span><div class="sec-rule"></div>
+          <span id="contact_count" class="sec-count">0</span>
+        </div>
+        <div id="contact_list"></div>
+        <div id="contact_empty">No contacts yet</div>
+        <div class="history-hint">Click: to dialer · double-click: call · right-click: menu</div>
+      </div>
+    </div>
+
+    <!-- Account page -->
+    <div id="page_account" class="page" style="display:none">
+      <div class="panel-body scroll-body">
+        <div class="sec">
+          <span class="sec-label">Accounts</span><div class="sec-rule"></div>
+          <button id="account_new" class="small-btn">+ New account</button>
+        </div>
+        <div id="account_list"></div>
+        <div id="account_empty">No accounts yet: + New account adds one</div>
+        <div class="list-hint">Click: use · right-click: edit, delete</div>
+
+        <div class="sec devices-sec"><span id="devices_label" class="sec-label">Audio devices</span><div class="sec-rule"></div></div>
+        <div id="devices_hint">Select an account first: devices are stored per account</div>
+        <div class="set-group">
+          <div class="set-row">
+            <div class="set-text"><span class="set-label">Microphone</span></div>
+            <div class="select set-select">
+              <button id="mic_btn">Default</button>
+              <div class="chev"></div>
+              <div id="mic_popup"></div>
+            </div>
+          </div>
+          <div class="set-row">
+            <div class="set-text"><span class="set-label">Speaker</span></div>
+            <div class="select set-select">
+              <button id="speaker_btn">Default</button>
+              <div class="chev"></div>
+              <div id="speaker_popup"></div>
+            </div>
+          </div>
+        </div>
+        <div id="form_error"></div>
+
+        <div class="sec out">
+          <span class="sec-label">MCP server (AI agents)</span><div class="sec-rule"></div>
+          <button id="mcp_restart" class="small-btn">Restart</button>
+        </div>
+        <div class="set-group">
+          <div class="set-row">
+            <label class="set-text set-status" for="mcp_enabled"><span id="mcp_dot"></span><span id="mcp_status">Stopped</span></label>
+            <input id="mcp_enabled" class="switch" type="checkbox"/>
+          </div>
+          <div id="mcp_port_row" class="set-row">
+            <label class="set-text" for="mcp_port"><span class="set-label">Port</span><span id="mcp_port_hint" class="set-hint">1024-65535</span></label>
+            <input id="mcp_port" type="text" value="8765"/>
+          </div>
+          <div class="set-row">
+            <div id="mcp_address_box" class="copy-field">
+              <span id="mcp_address" class="copy-value">http://127.0.0.1:8765/mcp</span>
+              <button id="mcp_address_copy" class="icon-btn copy"></button>
+            </div>
+          </div>
+        </div>
+        <div class="set-group">
+          <div class="set-row">
+            <label class="set-text" for="mcp_require_token"><span class="set-label">Require token</span><span class="set-hint">Off is fine on your own PC</span></label>
+            <input id="mcp_require_token" class="switch" type="checkbox"/>
+          </div>
+          <div id="mcp_token_row" class="set-row">
+            <div id="mcp_token_box" class="copy-field">
+              <span id="mcp_token" class="copy-value"></span>
+              <button id="mcp_token_show" class="icon-btn eye"></button>
+              <button id="mcp_token_copy" class="icon-btn copy"></button>
+              <button id="mcp_token_new" class="icon-btn refresh"></button>
+            </div>
+          </div>
+        </div>
+        <div id="mcp_error"></div>
+        <button id="mcp_copy_config">Copy client config</button>
+        <div class="list-hint mcp-note">Local only: 127.0.0.1</div>
+      </div>
+    </div>
+
+    <!-- Logs page -->
+    <div id="page_logs" class="page" style="display:none">
+      <div class="panel-body logs-body">
+        <div class="logs-toolbar">
+          <span class="sec-label">Events</span><div class="sec-rule"></div>
+          <button id="clear_logs">Clear</button>
+        </div>
+        <div id="logs"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="statusbar">
+    <div class="sb-state">
+      <div id="status_dot" class="none"></div>
+      <div id="status_text">No account</div>
+    </div>
+    <div id="status_detail"></div>
+    <div class="sb-brand">sosip</div>
+  </div>
+</div>
+
+<!-- Right-click menu of a history row: placed at the cursor by bridge.cpp. -->
+<div id="history_menu" class="ctx-menu" style="display:none">
+  <div id="menu_title" class="menu-title"></div>
+  <div id="menu_call" class="menu-item">Call</div>
+  <div id="menu_copy" class="menu-item">Copy number</div>
+  <div id="menu_add_contact" class="menu-item">Add to contacts</div>
+  <div class="menu-sep"></div>
+  <div id="menu_delete" class="menu-item">Delete</div>
+  <div id="menu_clear" class="menu-item danger">Clear history</div>
+</div>
+
+<!-- Right-click menu of a contact row. -->
+<div id="contact_menu" class="ctx-menu" style="display:none">
+  <div id="cmenu_title" class="menu-title"></div>
+  <div id="cmenu_call" class="menu-item">Call</div>
+  <div id="cmenu_copy" class="menu-item">Copy number</div>
+  <div id="cmenu_edit" class="menu-item">Edit</div>
+  <div class="menu-sep"></div>
+  <div id="cmenu_delete" class="menu-item danger">Delete</div>
+</div>
+
+<!-- Contact card: new or edit, a panel over the window. Enter = OK, Escape = Cancel. -->
+<div id="contact_card" class="overlay" style="display:none">
+  <div class="card">
+    <div id="card_title" class="panel-title">New contact</div>
+    <div class="panel-body card-body">
+      <div class="field-row">
+        <label class="field-label" for="card_name">NAME</label>
+        <input id="card_name" type="text" placeholder="Display name"/>
+      </div>
+      <div class="field-row">
+        <label class="field-label" for="card_number">NUMBER</label>
+        <input id="card_number" type="text" placeholder="number or sip:user@host"/>
+      </div>
+      <div class="field-row">
+        <label class="field-label" for="card_starred">STARRED</label>
+        <input id="card_starred" type="checkbox"/>
+        <label class="check-note" for="card_starred">Show at the top of the list</label>
+      </div>
+    </div>
+    <div id="card_error"></div>
+    <div class="card-actions">
+      <button id="card_cancel">Cancel</button>
+      <button id="card_ok">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- Right-click menu of an account row. -->
+<div id="account_menu" class="ctx-menu" style="display:none">
+  <div id="amenu_title" class="menu-title"></div>
+  <div id="amenu_use" class="menu-item">Use this account</div>
+  <div id="amenu_edit" class="menu-item">Edit</div>
+  <div class="menu-sep"></div>
+  <div id="amenu_delete" class="menu-item danger">Delete</div>
+</div>
+
+<!-- Account card: new or edit. Enter = OK, Escape = Cancel. -->
+<div id="account_card" class="overlay" style="display:none">
+  <div class="card">
+    <div id="acard_title" class="panel-title">New account</div>
+    <div class="panel-body card-body">
+      <div class="field-row">
+        <label class="field-label" for="form_display_name">NAME</label>
+        <input id="form_display_name" type="text" placeholder="Display name (optional)"/>
+      </div>
+      <div class="field-row">
+        <label class="field-label" for="form_login">LOGIN</label>
+        <input id="form_login" type="text" placeholder="user"/>
+      </div>
+      <div class="field-row">
+        <label class="field-label" for="form_server">SERVER</label>
+        <input id="form_server" type="text" placeholder="sip.example.com"/>
+      </div>
+      <div class="field-row">
+        <label class="field-label" for="form_port">PORT</label>
+        <input id="form_port" type="text" value="5060"/>
+      </div>
+      <div class="field-row">
+        <label class="field-label">TRANSPORT</label>
+        <div class="segmented">
+          <button id="transport_udp">UDP</button>
+          <button id="transport_tcp">TCP</button>
+        </div>
+      </div>
+      <div class="field-row">
+        <label class="field-label" for="form_auth_user">AUTH USER</label>
+        <input id="form_auth_user" type="text" placeholder="empty = login"/>
+      </div>
+      <div class="field-row">
+        <label class="field-label" for="form_regint">REGINT, S</label>
+        <input id="form_regint" type="text" value="3600"/>
+      </div>
+      <div class="field-row">
+        <label class="field-label" for="form_password">PASSWORD</label>
+        <input id="form_password" type="password"/>
+      </div>
+    </div>
+    <div id="acard_error"></div>
+    <div class="card-actions">
+      <button id="acard_cancel">Cancel</button>
+      <button id="acard_ok">OK</button>
+    </div>
+  </div>
+</div>
+</body>
+</rml>

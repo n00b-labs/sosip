@@ -19,8 +19,16 @@ bool has_forbidden(const std::string &s, const char *extra) {
 }
 } // namespace
 
+// The login goes verbatim into the AOR "<sip:login@server:port>", so
+// anything that ends or escapes the user part is refused: the URI
+// delimiters @ : ; ? , / and the angle-bracket/quote/escape characters.
 bool is_valid_login(const std::string &login) {
-    return !login.empty() && !has_forbidden(login, "@/;:");
+    if (login.empty() || has_forbidden(login, "@/;:<>\"?,%\\"))
+        return false;
+    for (unsigned char c : login)
+        if (c < 0x20 || c == 0x7f)
+            return false;
+    return true;
 }
 
 bool is_ipv4(const std::string &text, bool &is_zero) {
@@ -91,7 +99,7 @@ bool validate_account(Account &account, std::string &error) {
         return false;
     }
     if (!is_valid_login(account.login)) {
-        error = "login must be non-empty and contain no whitespace, '@', ':' or ';'";
+        error = "login must be non-empty and contain no whitespace or any of @ : ; / ? , < > \" % \\";
         return false;
     }
     if (!is_valid_server(account.server)) {
@@ -111,7 +119,7 @@ bool validate_account(Account &account, std::string &error) {
         return false;
     }
     if (!account.auth_user.empty() && !is_valid_login(account.auth_user)) {
-        error = "auth_user must contain no whitespace, '@', ':' or ';'";
+        error = "auth_user must contain no whitespace or any of @ : ; / ? , < > \" % \\";
         return false;
     }
     if (account.password.empty() ||

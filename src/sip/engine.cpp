@@ -2,9 +2,12 @@
 
 #include "audio/devices.h"
 #include "config/store.h"
+#include "sip/call_recorder.h"
+#include "sip/runtime.h"
 
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <string>
 #include <utility>
 
@@ -19,26 +22,26 @@
 namespace sosip {
 namespace {
 
-struct CommandMsg { EngineCommand command; };
-
-enum : int {
-    CMD_CALL = 1, CMD_ANSWER, CMD_HANGUP, CMD_MUTE, CMD_DTMF,
-    CMD_SET_DEVICE, CMD_SELECT_ACCOUNT, CMD_QUIT,
-};
+// The only mqueue message: "commands are waiting in SipEngine::pending_".
+// Commands themselves never travel through the mqueue, so nothing is
+// leaked when the queue is freed with messages still in its pipe.
+constexpr int kWake = 1;
 
 struct EngineState {
+    SipEngine *engine = nullptr;
     HWND h_ui = nullptr;
     struct mqueue *mq = nullptr;
     struct ua *current_ua = nullptr;
     struct call *current_call = nullptr;
-    bool libre_ok = false;
-    bool async_ok = false;
-    bool conf_ok = false;
-    bool baresip_ok = false;
-    bool ua_ok = false;
     bool bevent_registered = false;
-    volatile bool *quit_requested = nullptr;
+    bool closing_local = false; // inside ua_hangup called by this engine
+    bool dnd = false;           // refuse incoming calls (480) before a call exists
 };
+
+std::string pl_string(const struct pl &pl) {
+    return pl.p && pl.l ? std::string(pl.p, pl.l) : std::string();
+}
+
 
 void post_event(EngineState *st, EngineEvent event) {
     if (!st->h_ui)
@@ -48,9 +51,46 @@ void post_event(EngineState *st, EngineEvent event) {
         delete msg;
 }
 
+// A finished recording, reported to the UI.
+void post_recording_stopped(EngineState *st) {
+    std::filesystem::path saved;
+    double seconds = 0;
+    if (!call_recorder_stop(saved, seconds))
+        return;
+    EngineEvent e;
+    e.type = EngineEventType::RecordingChanged;
+    e.recording = false;
+    e.text = saved.string();
+    e.seconds = seconds;
+    post_event(st, std::move(e));
+}
+
 EngineEvent simple_event(EngineEventType type) {
     EngineEvent e;
     e.type = type;
+    return e;
+}
+
+// An event carrying a stable error code: mapped from baresip text (SIP
+// status or errno string) when there is one, else the fallback message.
+EngineEvent error_event(EngineEventType type, const char *text, const char *fallback) {
+    EngineEvent e = simple_event(type);
+    if (text && *text) {
+        const MappedError mapped = map_bevent_text(text);
+        e.code = mapped.code == ErrorCode::Ok ? ErrorCode::Unknown : mapped.code;
+        e.text = mapped.message;
+    } else {
+        e.code = ErrorCode::Unknown;
+        e.text = fallback;
+    }
+    return e;
+}
+
+EngineEvent engine_error(ErrorCode code, std::string text, bool fatal = false) {
+    EngineEvent e = simple_event(EngineEventType::EngineError);
+    e.code = code;
+    e.text = std::move(text);
+    e.fatal = fatal;
     return e;
 }
 
@@ -66,53 +106,80 @@ EngineEvent peer_event(EngineEventType type, const struct call *call) {
     return e;
 }
 
+// Call events are forwarded only for the call the UI shows: the one this
+// engine started or accepted. baresip itself refuses a second incoming
+// call (call_max_calls 1), so other calls are rare, but their events must
+// never move the visible call.
+bool is_current(const EngineState *st, const struct call *call) {
+    return call && (!st->current_call || call == st->current_call);
+}
+
 void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
     auto *st = static_cast<EngineState *>(arg);
     switch (ev) {
     case BEVENT_SIPSESS_CONN: {
-        if (st->current_ua) {
-            if (const struct sip_msg *msg = bevent_get_msg(event))
-                (void)ua_accept(st->current_ua, msg);
+        const struct sip_msg *msg = bevent_get_msg(event);
+        if (msg && st->dnd) {
+            // Do not disturb: refused before a call object exists, as
+            // baresip's menu module does (modules/menu/menu.c).
+            (void)sip_treply(NULL, uag_sip(), msg, 480, "Temporarily Unavailable");
+            EngineEvent e = simple_event(EngineEventType::IncomingRefused);
+            e.peer_uri = pl_string(msg->from.auri);
+            e.peer_name = pl_string(msg->from.dname);
+            e.text = "Do not disturb (480 Temporarily Unavailable)";
+            post_event(st, std::move(e));
+            break;
         }
+        if (st->current_ua && msg)
+            (void)ua_accept(st->current_ua, msg);
         break;
     }
     case BEVENT_CALL_INCOMING: {
         struct call *call = bevent_get_call(event);
-        if (!call)
+        if (!call || st->current_call)
             break;
         st->current_call = call;
         post_event(st, peer_event(EngineEventType::IncomingCall, call));
         break;
     }
     case BEVENT_CALL_OUTGOING:
-        if (struct call *call = bevent_get_call(event)) {
+        if (struct call *call = bevent_get_call(event); is_current(st, call)) {
             st->current_call = call;
             post_event(st, peer_event(EngineEventType::OutgoingCall, call));
         }
         break;
     case BEVENT_CALL_RINGING:
-        post_event(st, peer_event(EngineEventType::Ringing, bevent_get_call(event)));
+        if (struct call *call = bevent_get_call(event); is_current(st, call))
+            post_event(st, peer_event(EngineEventType::Ringing, call));
         break;
     case BEVENT_CALL_ANSWERED:
     case BEVENT_CALL_ESTABLISHED:
-        post_event(st, peer_event(EngineEventType::Connected, bevent_get_call(event)));
+        if (struct call *call = bevent_get_call(event); is_current(st, call))
+            post_event(st, peer_event(EngineEventType::Connected, call));
         break;
     case BEVENT_CALL_CLOSED: {
         struct call *call = bevent_get_call(event);
-        if (call && call == st->current_call)
-            st->current_call = nullptr;
+        if (!is_current(st, call))
+            break;
+        st->current_call = nullptr;
+        post_recording_stopped(st); // a recording ends with its call
         EngineEvent e = simple_event(EngineEventType::CallClosed);
-        if (const char *text = bevent_get_text(event))
-            e.text = text;
+        e.local = st->closing_local;
+        if (const char *text = bevent_get_text(event); text && *text) {
+            const MappedError mapped = map_bevent_text(text);
+            e.code = mapped.code;
+            e.text = mapped.message;
+        }
         post_event(st, std::move(e));
         break;
     }
     case BEVENT_SIPSESS_FAILED: {
-        EngineEvent e = simple_event(EngineEventType::CallFailed);
-        if (const char *text = bevent_get_text(event))
-            e.text = text;
-        else
-            e.text = "call failed";
+        // An incoming INVITE baresip refused before any call existed
+        // (bad Via branch, unknown UA, max calls, ...): log only, it must
+        // not touch the visible call.
+        EngineEvent e = simple_event(EngineEventType::Notice);
+        const char *text = bevent_get_text(event);
+        e.text = std::string("incoming call refused: ") + (text && *text ? text : "unknown reason");
         post_event(st, std::move(e));
         break;
     }
@@ -130,48 +197,54 @@ void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
         break;
     }
     case BEVENT_REGISTER_FAIL: {
-        EngineEvent e = simple_event(EngineEventType::RegistrationChanged);
+        EngineEvent e = error_event(EngineEventType::RegistrationChanged,
+                                    bevent_get_text(event), "registration failed");
         e.registering = false;
-        if (const char *text = bevent_get_text(event))
-            e.text = text;
         post_event(st, std::move(e));
         break;
     }
-    case BEVENT_AUDIO_ERROR: {
-        EngineEvent e = simple_event(EngineEventType::EngineError);
-        if (const char *text = bevent_get_text(event))
-            e.text = text;
-        else
-            e.text = "audio error";
-        post_event(st, std::move(e));
+    case BEVENT_AUDIO_ERROR:
+        post_event(st, error_event(EngineEventType::EngineError, bevent_get_text(event),
+                                   "audio error"));
         break;
-    }
     default:
         break;
     }
+}
+
+void drop_ua(EngineState *st) {
+    if (!st->current_ua)
+        return;
+    ua_stop_register(st->current_ua);
+    ua_destroy(st->current_ua);
+    st->current_ua = nullptr;
+}
+
+void post_unregistered(EngineState *st) {
+    EngineEvent e = simple_event(EngineEventType::RegistrationChanged);
+    e.registered = false;
+    e.registering = false;
+    post_event(st, std::move(e));
 }
 
 void select_account(EngineState *st, const std::string &account_id) {
     AccountStore store;
     std::string error;
     if (!store.load(error)) {
-        EngineEvent e = simple_event(EngineEventType::EngineError);
-        e.text = "failed to load accounts: " + error;
-        post_event(st, std::move(e));
+        post_event(st, engine_error(ErrorCode::InvalidAccount, "failed to load accounts: " + error));
+        post_unregistered(st);
         return;
     }
     const Account *found = store.find_by_id(account_id);
     if (!found) {
-        EngineEvent e = simple_event(EngineEventType::EngineError);
-        e.text = "no account with id " + account_id;
-        post_event(st, std::move(e));
+        post_event(st, engine_error(ErrorCode::InvalidAccount, "no account with id " + account_id));
+        post_unregistered(st);
         return;
     }
     Account account = *found;
     if (!validate_account(account, error)) {
-        EngineEvent e = simple_event(EngineEventType::EngineError);
-        e.text = "invalid account: " + error;
-        post_event(st, std::move(e));
+        post_event(st, engine_error(ErrorCode::InvalidAccount, "invalid account: " + error));
+        post_unregistered(st);
         return;
     }
 
@@ -184,9 +257,9 @@ void select_account(EngineState *st, const std::string &account_id) {
 
     struct ua *ua = nullptr;
     if (int err = ua_alloc(&ua, aor.c_str()); err || !ua) {
-        EngineEvent e = simple_event(EngineEventType::EngineError);
-        e.text = "ua_alloc failed: " + std::to_string(err);
-        post_event(st, std::move(e));
+        post_event(st, engine_error(ErrorCode::InvalidAccount,
+                                    "ua_alloc failed: " + std::to_string(err)));
+        post_unregistered(st);
         return;
     }
     if (struct account *acc = ua_account(ua)) {
@@ -197,30 +270,22 @@ void select_account(EngineState *st, const std::string &account_id) {
         (void)account_set_auth_user(acc, account.effective_auth_user().c_str());
         (void)account_set_auth_pass(acc, account.password.c_str());
     }
-    if (st->current_ua && st->current_ua != ua) {
-        ua_stop_register(st->current_ua);
-        ua_destroy(st->current_ua);
-    }
+    if (st->current_ua != ua)
+        drop_ua(st);
     st->current_ua = ua;
     if (int err = ua_register(ua); err) {
-        EngineEvent e = simple_event(EngineEventType::EngineError);
-        e.text = "ua_register failed: " + std::to_string(err);
-        post_event(st, std::move(e));
+        const MappedError mapped = map_errno(err);
+        post_event(st, engine_error(mapped.code, "ua_register failed: " + mapped.message));
+        post_unregistered(st);
     }
 }
 
-void on_command(int id, void *data, void *arg) {
-    auto *st = static_cast<EngineState *>(arg);
-    auto *msg = static_cast<CommandMsg *>(data);
-    if (!msg)
-        return;
-    EngineCommand cmd = std::move(msg->command);
-    delete msg;
-
-    switch (id) {
-    case CMD_CALL: {
+void run_command(EngineState *st, EngineCommand &cmd) {
+    switch (cmd.type) {
+    case EngineCommandType::Call: {
         if (st->current_call || !st->current_ua) {
             EngineEvent e = simple_event(EngineEventType::CallFailed);
+            e.code = st->current_ua ? ErrorCode::Busy : ErrorCode::InvalidAccount;
             e.text = st->current_ua ? "a call is already active" : "no account selected";
             post_event(st, std::move(e));
             break;
@@ -228,38 +293,52 @@ void on_command(int id, void *data, void *arg) {
         struct call *call = nullptr;
         if (int err = ua_connect(st->current_ua, &call, NULL, cmd.text.c_str(), VIDMODE_OFF);
             err || !call) {
+            const MappedError mapped = map_errno(err);
             EngineEvent e = simple_event(EngineEventType::CallFailed);
-            e.text = "ua_connect failed: " + std::to_string(err);
+            e.code = mapped.code;
+            e.text = "call could not start: " + mapped.message;
             post_event(st, std::move(e));
         } else {
             st->current_call = call;
         }
         break;
     }
-    case CMD_ANSWER:
+    case EngineCommandType::Answer:
         if (st->current_ua && st->current_call)
             (void)ua_answer(st->current_ua, st->current_call, VIDMODE_OFF);
         break;
-    case CMD_HANGUP:
+    case EngineCommandType::Hangup:
         if (st->current_ua && st->current_call) {
-            if (cmd.scode == 603)
-                ua_hangup(st->current_ua, st->current_call, 603, "Decline");
-            else
-                ua_hangup(st->current_ua, st->current_call, 0, NULL);
-            st->current_call = nullptr;
+            // ua_hangup emits CALL_CLOSED synchronously (ua.c ua_hangupf);
+            // closing_local marks that event as ours, so the UI does not
+            // treat it as a failure.
+            struct call *call = st->current_call;
+            const bool reject = cmd.scode == 603;
+            st->closing_local = true;
+            ua_hangup(st->current_ua, call, reject ? 603 : 0, reject ? "Decline" : "Hung up");
+            st->closing_local = false;
+            if (st->current_call == call) {
+                // CLOSED was not delivered; close the visible call anyway.
+                st->current_call = nullptr;
+                post_recording_stopped(st);
+                EngineEvent e = simple_event(EngineEventType::CallClosed);
+                e.local = true;
+                post_event(st, std::move(e));
+            }
         }
         break;
-    case CMD_MUTE:
+    case EngineCommandType::Mute:
         if (st->current_call) {
             if (struct audio *audio = call_audio(st->current_call))
                 audio_mute(audio, cmd.muted);
         }
         break;
-    case CMD_DTMF:
+    case EngineCommandType::Dtmf:
         if (st->current_call && cmd.digit)
             (void)call_send_digit(st->current_call, cmd.digit);
         break;
-    case CMD_SET_DEVICE:
+    case EngineCommandType::SetDevice:
+        // Applies to the next call: the running call keeps its device.
         if (st->current_ua) {
             if (struct account *acc = ua_account(st->current_ua)) {
                 const char *dev = cmd.device_id.empty() ? "default" : cmd.device_id.c_str();
@@ -270,48 +349,112 @@ void on_command(int id, void *data, void *arg) {
             }
         }
         break;
-    case CMD_SELECT_ACCOUNT:
+    case EngineCommandType::SelectAccount:
+        // Never tear the UA down under an active call: both switching and
+        // deselecting (an empty id, after the account was removed) wait.
+        if (st->current_call) {
+            post_event(st, engine_error(ErrorCode::Busy,
+                                        cmd.text.empty() ? "cannot deselect the account during a call"
+                                                         : "cannot switch accounts during a call"));
+            break;
+        }
         if (cmd.text.empty()) {
-            // Deselect: drop the current UA so a removed account is no
-            // longer registered. Refuse mid-call to avoid tearing down
-            // the UA under an active call.
-            if (st->current_call) {
-                EngineEvent e = simple_event(EngineEventType::EngineError);
-                e.text = "cannot deselect account during a call";
-                post_event(st, std::move(e));
-                break;
-            }
-            if (st->current_ua) {
-                ua_stop_register(st->current_ua);
-                ua_destroy(st->current_ua);
-                st->current_ua = nullptr;
-            }
-            EngineEvent e = simple_event(EngineEventType::RegistrationChanged);
-            e.registered = false;
-            e.registering = false;
-            post_event(st, std::move(e));
+            drop_ua(st);
+            post_unregistered(st);
             break;
         }
         select_account(st, cmd.text);
         break;
-    case CMD_QUIT:
-        re_cancel();
+    case EngineCommandType::SetDnd:
+        st->dnd = cmd.flag;
         break;
-    default:
+    case EngineCommandType::Record:
+        if (!cmd.flag) {
+            post_recording_stopped(st);
+            break;
+        }
+        if (!st->current_call || call_state(st->current_call) != CALL_STATE_ESTABLISHED) {
+            post_event(st, engine_error(ErrorCode::Unknown, "recording needs a connected call"));
+            break;
+        }
+        {
+            std::string error;
+            if (!call_recorder_start(std::filesystem::path(cmd.text), error)) {
+                post_event(st, engine_error(ErrorCode::Unknown, "recording not started: " + error));
+                break;
+            }
+            EngineEvent e = simple_event(EngineEventType::RecordingChanged);
+            e.recording = true;
+            e.text = cmd.text;
+            post_event(st, std::move(e));
+        }
+        break;
+    case EngineCommandType::Quit:
         break;
     }
 }
 
+void on_mqueue(int id, void *data, void *arg) {
+    (void)data;
+    auto *st = static_cast<EngineState *>(arg);
+    if (id != kWake)
+        return;
+    std::vector<EngineCommand> commands;
+    const bool quit = st->engine->take_commands(commands);
+    for (EngineCommand &cmd : commands)
+        run_command(st, cmd);
+    if (quit)
+        re_cancel();
+}
+
 } // namespace
+
+bool SipEngine::take_commands(std::vector<EngineCommand> &out) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    out.assign(std::make_move_iterator(pending_.begin()), std::make_move_iterator(pending_.end()));
+    pending_.clear();
+    return quit_requested_;
+}
+
+void SipEngine::wake_locked() {
+    if (mqueue_)
+        (void)mqueue_push(static_cast<struct mqueue *>(mqueue_), kWake, nullptr);
+}
+
+bool SipEngine::publish_queue(void *mq) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (quit_requested_)
+        return false;
+    mqueue_ = mq;
+    if (!pending_.empty())
+        wake_locked(); // commands sent while the engine was starting
+    return true;
+}
+
+void SipEngine::retire_queue() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    mqueue_ = nullptr;
+    running_ = false;
+    pending_.clear();
+}
 
 void SipEngine::engine_thread(SipEngine *self) {
     EngineState st;
+    st.engine = self;
     st.h_ui = self->h_ui_;
-    st.quit_requested = &self->quit_requested_;
+    std::string failure;
+    BaresipRuntime runtime;
 
+    // No sip_listen: baresip opens SIP on every local interface address
+    // (net.c add_laddr_filter) with a port the system picks, so real
+    // servers and peers are reachable and a second softphone on 5060 does
+    // not collide. 127.0.0.1 is added below for loopback tests. Windows
+    // Firewall asks once, on the first run, whether to allow this.
+    // call_max_calls 1: baresip answers a second incoming INVITE with 486
+    // itself while a call is up (uag.c sipsess_conn_handler).
     const std::string config_buf =
-        "sip_listen 127.0.0.1:5060\n"
-        "sip_transports udp\n"
+        "sip_transports udp,tcp\n"
+        "call_max_calls 1\n"
         "audio_source wasapi,default\n"
         "audio_player wasapi,default\n"
         "module g711\n"
@@ -322,58 +465,25 @@ void SipEngine::engine_thread(SipEngine *self) {
 
     dbg_init(DBG_INFO, DBG_NONE);
 
-    if (int err = libre_init(); err) {
-        std::fprintf(stderr, "engine: libre_init failed: %d\n", err);
-        return;
-    }
-    st.libre_ok = true;
-    re_thread_async_init(4);
-    st.async_ok = true;
-
-    if (int err = conf_configure_buf(reinterpret_cast<const uint8_t *>(config_buf.data()),
-                                     config_buf.size())) {
-        std::fprintf(stderr, "engine: conf_configure_buf failed: %d\n", err);
-        goto cleanup;
-    }
-    st.conf_ok = true;
-
-    if (int err = baresip_init(conf_config()); err) {
-        std::fprintf(stderr, "engine: baresip_init failed: %d\n", err);
-        goto cleanup;
-    }
-    st.baresip_ok = true;
-
-    {
-        struct sa sa;
-        if (int err = sa_set_str(&sa, "127.0.0.1", 0); err || !baresip_network() ||
-            net_add_address(baresip_network(), &sa)) {
-            std::fprintf(stderr, "engine: net_add_address(127.0.0.1) failed\n");
-            goto cleanup;
-        }
-    }
-
-    if (int err = ua_init("sosip", true, false, false); err) {
-        std::fprintf(stderr, "engine: ua_init failed: %d\n", err);
-        goto cleanup;
-    }
-    st.ua_ok = true;
-
-    if (int err = conf_modules(); err) {
-        std::fprintf(stderr, "engine: conf_modules failed: %d\n", err);
+    // 127.0.0.1 is added on top of the interface addresses so calls to
+    // loopback (tests, two copies on one machine) still work.
+    if (!runtime.open({config_buf, true, true, true, true})) {
+        failure = runtime.error();
         goto cleanup;
     }
 
-    if (int err = mqueue_alloc(&st.mq, on_command, &st); err) {
-        std::fprintf(stderr, "engine: mqueue_alloc failed: %d\n", err);
-        goto cleanup;
-    }
-    self->mqueue_ = st.mq;
+    call_recorder_register();
 
     if (int err = bevent_register(on_bevent, &st); err) {
-        std::fprintf(stderr, "engine: bevent_register failed: %d\n", err);
+        failure = "bevent_register failed: " + std::to_string(err);
         goto cleanup;
     }
     st.bevent_registered = true;
+
+    if (int err = mqueue_alloc(&st.mq, on_mqueue, &st); err) {
+        failure = "mqueue_alloc failed: " + std::to_string(err);
+        goto cleanup;
+    }
 
     {
         EngineEvent e = simple_event(EngineEventType::DeviceList);
@@ -382,80 +492,66 @@ void SipEngine::engine_thread(SipEngine *self) {
     }
     post_event(&st, simple_event(EngineEventType::EngineReady));
 
-    if (!*st.quit_requested)
+    // publish_queue and stop() share one lock: either stop() sees the
+    // queue and wakes re_main, or this sees the quit and skips re_main.
+    if (self->publish_queue(st.mq))
         (void)re_main(NULL);
 
 cleanup:
-    self->mqueue_ = nullptr;
-    if (st.ua_ok)
-        ua_stop_all(true);
-    if (st.ua_ok) {
-        if (st.bevent_registered)
-            bevent_unregister(on_bevent);
-        ua_close();
+    self->retire_queue();
+    if (!failure.empty()) {
+        std::fprintf(stderr, "engine: %s\n", failure.c_str());
+        post_event(&st, engine_error(ErrorCode::Unknown, "engine stopped: " + failure, true));
     }
-    // re has no mqueue_free API; the queue is released at process exit.
-    module_app_unload();
-    if (st.conf_ok)
-        conf_close();
-    if (st.baresip_ok)
-        baresip_close();
-    mod_close();
-    if (st.async_ok)
-        re_thread_async_close();
-    if (st.libre_ok)
-        libre_close();
-    self->running_ = false;
+    st.mq = static_cast<struct mqueue *>(mem_deref(st.mq));
+    if (runtime.ua_ready())
+        ua_stop_all(true);
+    if (st.bevent_registered)
+        bevent_unregister(on_bevent);
+    call_recorder_unregister(); // a no-op when it was never registered
+    runtime.close();
 }
 
 bool SipEngine::start(HWND h_ui) {
     if (thread_.joinable())
         return false;
-    h_ui_ = h_ui;
-    mqueue_ = nullptr;
-    quit_requested_ = false;
-    running_ = true;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        h_ui_ = h_ui;
+        mqueue_ = nullptr;
+        pending_.clear();
+        quit_requested_ = false;
+        running_ = true;
+    }
     try {
         thread_ = std::thread(engine_thread, this);
     } catch (...) {
+        std::lock_guard<std::mutex> lock(mutex_);
         running_ = false;
         return false;
     }
     return true;
 }
 
-void SipEngine::send(const EngineCommand &command) {
-    void *mq = mqueue_;
-    if (!running_ || !mq)
-        return;
-    auto *msg = new CommandMsg{command};
-    int id = CMD_QUIT;
-    switch (command.type) {
-    case EngineCommandType::Call: id = CMD_CALL; break;
-    case EngineCommandType::Answer: id = CMD_ANSWER; break;
-    case EngineCommandType::Hangup: id = CMD_HANGUP; break;
-    case EngineCommandType::Mute: id = CMD_MUTE; break;
-    case EngineCommandType::Dtmf: id = CMD_DTMF; break;
-    case EngineCommandType::SetDevice: id = CMD_SET_DEVICE; break;
-    case EngineCommandType::SelectAccount: id = CMD_SELECT_ACCOUNT; break;
-    case EngineCommandType::Quit: id = CMD_QUIT; break;
-    }
-    if (mqueue_push(static_cast<struct mqueue *>(mq), id, msg) != 0)
-        delete msg;
+bool SipEngine::send(const EngineCommand &command) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!running_ || quit_requested_)
+        return false;
+    pending_.push_back(command);
+    wake_locked(); // no-op until the engine publishes its queue
+    return true;
 }
 
 void SipEngine::stop() {
     if (!thread_.joinable())
         return;
-    if (mqueue_) {
-        auto *msg = new CommandMsg{};
-        msg->command.type = EngineCommandType::Quit;
-        if (mqueue_push(static_cast<struct mqueue *>(mqueue_), CMD_QUIT, msg) != 0)
-            delete msg;
-    } else {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
         quit_requested_ = true;
+        wake_locked();
     }
     thread_.join();
+    std::lock_guard<std::mutex> lock(mutex_);
     mqueue_ = nullptr;
     running_ = false;
 }

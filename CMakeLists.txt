@@ -33,26 +33,39 @@ set_target_properties(crypto PROPERTIES
     IMPORTED_LOCATION "${SOSIP_THIRD_PARTY}/openssl-windows-x64/lib/libcrypto.lib")
 
 if(WIN32)
-    add_library(imgui STATIC
-        "${SOSIP_THIRD_PARTY}/imgui/imgui.cpp"
-        "${SOSIP_THIRD_PARTY}/imgui/imgui_draw.cpp"
-        "${SOSIP_THIRD_PARTY}/imgui/imgui_widgets.cpp"
-        "${SOSIP_THIRD_PARTY}/imgui/imgui_tables.cpp"
-        "${SOSIP_THIRD_PARTY}/imgui/backends/imgui_impl_win32.cpp"
-        "${SOSIP_THIRD_PARTY}/imgui/backends/imgui_impl_dx11.cpp")
-    target_include_directories(imgui PUBLIC
-        "${SOSIP_THIRD_PARTY}/imgui"
-        "${SOSIP_THIRD_PARTY}/imgui/backends")
-    # No /WX on imgui: upstream sources do not promise it.
+    # RmlUi 6.3 as a subdirectory, static, FreeType font engine, Win32_DX11
+    # backend option (samples are off, so the backend sources are compiled
+    # directly into rmlui_backend below). FreeType is prebuilt by build.ps1
+    # and located via FREETYPE_DIR / FreeType_ROOT.
+    set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+    set(RMLUI_SAMPLES OFF CACHE BOOL "" FORCE)
+    set(RMLUI_FONT_ENGINE freetype CACHE STRING "" FORCE)
+    set(RMLUI_BACKEND Win32_DX11 CACHE STRING "" FORCE)
+    add_subdirectory("${SOSIP_THIRD_PARTY}/rmlui" "${CMAKE_CURRENT_BINARY_DIR}/rmlui")
+
+    add_library(rmlui_backend STATIC
+        "${SOSIP_THIRD_PARTY}/rmlui/Backends/RmlUi_Platform_Win32.cpp"
+        "${SOSIP_THIRD_PARTY}/rmlui/Backends/RmlUi_Renderer_DX11.cpp")
+    target_include_directories(rmlui_backend PUBLIC
+        "${SOSIP_THIRD_PARTY}/rmlui/Backends")
+    target_link_libraries(rmlui_backend PUBLIC RmlUi::RmlUi d3d11 dxgi d3dcompiler)
 endif()
 
 add_library(sosip_core
     src/config/account.cpp
     src/config/base64.cpp
+    src/config/contact.cpp
+    src/config/contact_store.cpp
     src/config/dpapi.cpp
+    src/config/history_store.cpp
+    src/config/settings_store.cpp
     src/config/store.cpp
     src/core/call_state.cpp
-    src/support/errors.cpp)
+    src/core/history.cpp
+    src/core/recording.cpp
+    src/mcp/protocol.cpp
+    src/support/errors.cpp
+    src/support/json.cpp)
 target_include_directories(sosip_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 if(WIN32)
     target_link_libraries(sosip_core PUBLIC crypt32)
@@ -61,14 +74,29 @@ endif()
 if(WIN32)
     set(SOSIP_ICON_RC "${CMAKE_CURRENT_SOURCE_DIR}/src/icon.rc")
 endif()
-add_executable(sosip src/main.cpp src/headless.cpp src/register.cpp src/call.cpp src/account_cli.cpp src/audio/devices.cpp
+add_executable(sosip src/main.cpp src/headless.cpp src/register.cpp src/call.cpp src/account_cli.cpp src/audio/devices.cpp src/audio/volume.cpp
     src/sip/engine.cpp
-    src/ui/main_window.cpp
+    src/sip/call_recorder.cpp
+    src/sip/runtime.cpp
+    src/ui/window.cpp
+    src/ui/bridge.cpp
+    src/ui/control.cpp
+    src/ui/http_util.cpp
+    src/ui/mcp_server.cpp
     ${SOSIP_ICON_RC})
 target_include_directories(sosip PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(sosip PRIVATE sosip_core baresip re ssl crypto)
+# UI assets are loaded at runtime from <exe_dir>/assets/ui. A target of its
+# own, run on every build: a POST_BUILD step would skip asset-only changes,
+# because it runs only when sosip.exe is relinked.
+add_custom_target(sosip_assets ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui"
+        "${CMAKE_CURRENT_BINARY_DIR}/assets/ui"
+    COMMENT "Copying UI assets")
+add_dependencies(sosip sosip_assets)
 if(WIN32)
-    target_link_libraries(sosip PRIVATE imgui d3d11 dxgi d3dcompiler)
+    target_link_libraries(sosip PRIVATE RmlUi::RmlUi rmlui_backend d3d11 dxgi d3dcompiler)
 endif()
 
 add_executable(sosip_tests tests/unit/config_tests.cpp)

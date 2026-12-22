@@ -76,6 +76,20 @@ MappedError map_bevent_text(const char *text) {
         }
     }
     std::string low = lower(text);
+    // re formats Winsock errors as "<strerror> [<code>]" (e.g. "Unknown
+    // error [10061]"): name the common ones.
+    struct Wsa { const char *tag; ErrorCode code; const char *message; };
+    static const Wsa kWsa[] = {
+        {"[10060]", ErrorCode::Timeout, "connection timed out"},
+        {"[10061]", ErrorCode::NetworkUnreachable, "connection refused"},
+        {"[10051]", ErrorCode::NetworkUnreachable, "network unreachable"},
+        {"[10065]", ErrorCode::NetworkUnreachable, "host unreachable"},
+        {"[10049]", ErrorCode::NetworkUnreachable, "address not available"},
+        {"[11001]", ErrorCode::NetworkUnreachable, "host not found"},
+    };
+    for (const Wsa &w : kWsa)
+        if (contains(low, w.tag))
+            return make(w.code, std::string(w.message) + " " + w.tag);
     if (contains(low, "etimedout") || contains(low, "timed out") ||
         contains(low, "timeout") || contains(low, "connection timed out"))
         return make(ErrorCode::Timeout, text);
