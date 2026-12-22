@@ -47,7 +47,6 @@ constexpr const char *kIdControlsIdle = "controls_idle";
 constexpr const char *kIdControlsActive = "controls_active";
 constexpr const char *kIdControlsIncoming = "controls_incoming";
 constexpr const char *kIdCallBtn = "call_btn";
-constexpr const char *kIdMuteBtn = "mute_btn";
 constexpr const char *kIdHangupBtn = "hangup_btn";
 constexpr const char *kIdAcceptBtn = "accept_btn";
 constexpr const char *kIdRejectBtn = "reject_btn";

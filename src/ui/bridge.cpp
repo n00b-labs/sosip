@@ -495,11 +495,13 @@ void show_level(UiState &ui, sosip::DeviceKind kind) {
     const UiState::LevelView &view = level_view(ui, kind);
     const char *row = spk ? kIdSpkRow : kIdMicRow;
     const char *slider = spk ? kIdSpkVolume : kIdMicVolume;
-    set_class(ui, row, "muted", view.available && view.muted);
+    // The microphone reads as off when Windows mutes it or this call does.
+    const bool muted = (view.available && view.muted) || (!spk && ui.call.muted());
+    set_class(ui, row, "muted", muted);
     set_class(ui, row, "unavailable", !view.available);
     set_text(ui, spk ? kIdSpkValue : kIdMicValue,
-             !view.available ? std::string("n/a") : view.muted ? std::string("mute")
-                                                            : std::to_string(view.percent) + "%");
+             muted ? std::string("mute")
+                   : !view.available ? std::string("n/a") : std::to_string(view.percent) + "%");
     // Never move the slider under the mouse while it is being dragged.
     if (auto *el = by_id(ui, slider); el && !el->IsPseudoClassSet("active") &&
                                       input_value(ui, slider) != std::to_string(view.percent)) {
@@ -570,7 +572,7 @@ void slider_changed(UiState &ui, sosip::DeviceKind kind, int percent) {
     ui.level_pending[level_slot(kind)] = percent < 0 ? 0 : percent > 100 ? 100 : percent;
     ui.level_changed_at = std::chrono::steady_clock::now();
     const UiState::LevelView &view = level_view(ui, kind);
-    if (view.available && !view.muted)
+    if (view.available && !view.muted && !(kind == sosip::DeviceKind::Source && ui.call.muted()))
         set_text(ui, kind == sosip::DeviceKind::Player ? kIdSpkValue : kIdMicValue,
                  std::to_string(ui.level_pending[level_slot(kind)]) + "%");
     apply_pending_level(ui, kind, false);
@@ -592,6 +594,22 @@ std::string toggle_level_mute(UiState &ui, sosip::DeviceKind kind) {
     if (!view.available)
         return view.error.empty() ? "the device is not available" : view.error;
     return set_level(ui, kind, -1, view.muted ? 0 : 1);
+}
+
+// The microphone icon. In a call it silences this call only and leaves
+// Windows alone; a microphone already muted in Windows is switched back on,
+// so one click always gives the opposite of what the icon shows.
+std::string toggle_microphone(UiState &ui) {
+    if (!ui.call.can_mute())
+        return toggle_level_mute(ui, sosip::DeviceKind::Source);
+    read_level(ui, sosip::DeviceKind::Source);
+    const UiState::LevelView &view = level_view(ui, sosip::DeviceKind::Source);
+    if (view.available && view.muted) {
+        if (const std::string why = set_level(ui, sosip::DeviceKind::Source, -1, 0); !why.empty())
+            return why;
+        return ui.call.muted() ? do_action(ui, "mute") : std::string();
+    }
+    return do_action(ui, "mute");
 }
 
 // ---- Popups ----------------------------------------------------------------
@@ -1948,8 +1966,6 @@ struct UiListener : public Rml::EventListener {
                 show_action_error(*ui, "dial", press_dial(*ui, dial_index));
             else if (id == kIdCallBtn)
                 show_action_error(*ui, "call", do_action(*ui, "call"));
-            else if (id == kIdMuteBtn)
-                show_action_error(*ui, "mute", do_action(*ui, "mute"));
             else if (id == kIdHangupBtn)
                 show_action_error(*ui, "hang up", do_action(*ui, "hangup"));
             else if (id == kIdAcceptBtn)
@@ -1969,7 +1985,7 @@ struct UiListener : public Rml::EventListener {
             else if (id == kIdSpkMute)
                 show_action_error(*ui, "mute the speaker", toggle_level_mute(*ui, sosip::DeviceKind::Player));
             else if (id == kIdMicMute)
-                show_action_error(*ui, "mute the microphone", toggle_level_mute(*ui, sosip::DeviceKind::Source));
+                show_action_error(*ui, "mute the microphone", toggle_microphone(*ui));
             else if (id == kIdTransportUdp)
                 ui->form_transport = TransportKind::Udp;
             else if (id == kIdTransportTcp)
@@ -2430,8 +2446,10 @@ void bridge_refresh(UiState &ui) {
     set_display(ui, kIdControlsIdle, !incoming && !active);
     set_display(ui, kIdControlsActive, active);
     set_display(ui, kIdControlsIncoming, incoming);
-    set_text(ui, kIdMuteBtn, ui.call.muted() ? "Unmute" : "Mute");
-    set_class(ui, kIdMuteBtn, "on", ui.call.muted());
+    if (ui.call_mute_shown != ui.call.muted()) {
+        ui.call_mute_shown = ui.call.muted();
+        show_level(ui, sosip::DeviceKind::Source);
+    }
 
     // R / + / C, toggles, levels.
     const bool between_calls = ui.call.idle();
@@ -2495,7 +2513,7 @@ namespace {
 
 void attach_listeners(UiState &ui) {
     const char *ids[] = {kIdTabPhone, kIdTabHistory, kIdTabContacts, kIdTabAccount, kIdTabLogs, kIdAcctBtn,
-                         kIdMicBtn, kIdSpeakerBtn, kIdCallBtn, kIdMuteBtn,
+                         kIdMicBtn, kIdSpeakerBtn, kIdCallBtn,
                          kIdHangupBtn, kIdAcceptBtn, kIdRejectBtn, kIdTransportUdp,
                          kIdTransportTcp, kIdAccountNew, kIdACardOk, kIdACardCancel, kIdAMenuUse,
                          kIdAMenuEdit, kIdAMenuDelete, kIdClearLogs,

@@ -82,6 +82,7 @@ struct UiState {
     int selected_account = -1;
     char number[128] = {};
     bool registered = false;
+    bool call_mute_shown = false; // the call mute the microphone row shows now
     bool registering = false;
     bool engine_running = true; // false after a fatal EngineError
     // Detail of the last registration/engine problem; empty when none.
