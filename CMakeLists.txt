@@ -10,6 +10,8 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
+include(cmake/trim_paths.cmake)
+
 # pyproject.toml cannot read the version from here: refuse to build when the
 # two differ.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS mcp/pyproject.toml)
@@ -23,15 +25,17 @@ endif()
 # Imported here; baresip and re are not added as subdirectories.
 set(SOSIP_THIRD_PARTY "${CMAKE_CURRENT_SOURCE_DIR}/third_party" CACHE PATH
     "Directory holding prebuilt third_party dependencies")
+set(SOSIP_RE_LIBRARY "${SOSIP_THIRD_PARTY}/re/build/re-static.lib" CACHE FILEPATH "re, built")
+set(SOSIP_BARESIP_LIBRARY "${SOSIP_THIRD_PARTY}/baresip/build/libbaresip.lib" CACHE FILEPATH "baresip, built")
 
 add_library(baresip STATIC IMPORTED)
 set_target_properties(baresip PROPERTIES
-    IMPORTED_LOCATION "${SOSIP_THIRD_PARTY}/baresip/build/libbaresip.lib"
+    IMPORTED_LOCATION "${SOSIP_BARESIP_LIBRARY}"
     INTERFACE_INCLUDE_DIRECTORIES "${SOSIP_THIRD_PARTY}/baresip/include")
 
 add_library(re STATIC IMPORTED)
 set_target_properties(re PROPERTIES
-    IMPORTED_LOCATION "${SOSIP_THIRD_PARTY}/re/build/re-static.lib"
+    IMPORTED_LOCATION "${SOSIP_RE_LIBRARY}"
     INTERFACE_INCLUDE_DIRECTORIES "${SOSIP_THIRD_PARTY}/re/include")
 
 add_library(ssl STATIC IMPORTED)
