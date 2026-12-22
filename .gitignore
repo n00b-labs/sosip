@@ -9,5 +9,6 @@ __pycache__/
 *.log
 .cocoindex_code/*
 !.cocoindex_code/settings.yml
-# Machine-local OpenCode permission config (holds local drive paths)
-.opencode/opencode.jsonc
+# Local agent setup: OpenCode files and the MCP client config
+.opencode/
+.mcp.json
