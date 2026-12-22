@@ -34,7 +34,7 @@ C++20, on [baresip](https://github.com/baresip/baresip) and [RmlUi](https://gith
 - Windows 10 or 11, x64.
 - An account at a SIP provider or on your own PBX.
 
-To build it:
+To build it yourself:
 
 - Visual Studio 2022 or its Build Tools, with the C++ x64 tools.
 - Git, CMake 3.20 or newer and Ninja on `PATH`.
@@ -51,7 +51,9 @@ sosip, and runs the unit tests. Later runs skip the downloads. The result is `bu
 
 ## How to start
 
-1. Start `build/sosip.exe`.
+1. Download `sosip-<version>-win64.zip` from [Releases](https://github.com/n00b-labs/sosip/releases), unpack the whole
+   folder and start `sosip.exe`. There is nothing to install. The program is not signed, so Windows SmartScreen may
+   warn: "More info", then "Run anyway". If you built it yourself, start `build/sosip.exe`.
 2. On the "Settings" tab press "+ New account" and fill in the login, server, port, transport and password.
 3. Choose the microphone and the speaker on the same tab.
 4. When the bar at the bottom says "Online", type a number on the "Phone" tab and press "Call".
@@ -69,6 +71,12 @@ Everything is in `%APPDATA%\sosip`:
 | `settings.json` | the window's settings and the MCP server's port and token |
 | `recordings\` | the recorded calls |
 | `sosip.log` | the log |
+
+## Version
+
+`sosip --version` prints the version and the commit it was built from, for example `sosip 0.1.0 (abc1234)`; the
+"Settings" tab and the file's properties show them too. The version is written in `project(sosip VERSION ...)` in
+`CMakeLists.txt`. `mcp/pyproject.toml` has a copy, and the build stops when the two differ.
 
 ## Command line
 
@@ -105,6 +113,16 @@ claude mcp add --scope user sosip -- sosip-mcp
 ```
 
 Its tools and details: [mcp/README.md](mcp/README.md).
+
+## How to package
+
+```powershell
+./package.ps1
+```
+
+It builds sosip and its libraries once more into `build/dist`, with the C++ runtime linked in, and writes
+`dist/sosip-<version>-win64.zip` and its SHA-256. It refuses uncommitted changes, and an archive that has a folder or
+the user name of your machine inside.
 
 ## Tests
 
