@@ -23,6 +23,11 @@ $ReTag = 'v4.14.0'
 $BaresipTag = 'v4.14.0'
 $RmlUiTag = '6.3'
 $FreeTypeTag = 'VER-2-13-3'
+# A tag can be moved; the commit it named when it was chosen cannot.
+$ReCommit = '7e18b65d09696a1b0418888d82be2e44e2917af6'
+$BaresipCommit = '96a5de241db5f6a57fab30e8b73f9f54bdf9be53'
+$RmlUiCommit = 'ba95ffe8bfb6370efb2cdcca927eaad4710c5413'
+$FreeTypeCommit = '42608f77f20749dd6ddc9e0536788eaad70ea4b5'
 $OpenSslTag = 'v2026.10.0'
 $OpenSslUrl = "https://github.com/baresip/tools/releases/download/$OpenSslTag/openssl-windows-x64.zip"
 $OpenSslSha256 = '35dcf7d7dc47c7557f89c58202de031be0bbdd3854ed4f13270ebc9342adab07'
@@ -88,14 +93,22 @@ function Import-Vcvars {
     }
 }
 
+function Assert-Commit {
+    param([string]$Dir, [string]$Commit)
+    $head = git -C $Dir rev-parse HEAD
+    if ($head -ne $Commit) { throw "$Dir is at commit $head, expected ${Commit}: the tag was moved." }
+}
+
 function Ensure-Repo {
     param([Parameter(Mandatory)][string]$Dir,
           [Parameter(Mandatory)][string]$Url,
-          [Parameter(Mandatory)][string]$Tag)
+          [Parameter(Mandatory)][string]$Tag,
+          [Parameter(Mandatory)][string]$Commit)
     if (Test-Path (Join-Path $Dir '.git')) {
         $current = git -C $Dir describe --tags --exact-match
         $current = ($current | Select-Object -First 1)
         if ($current -eq $Tag) {
+            Assert-Commit $Dir $Commit
             Write-Host "Skipping fetch (already at $Tag): $Dir"
             return
         }
@@ -108,6 +121,7 @@ function Ensure-Repo {
     Invoke-Checked git -ArgumentList @('clone', '--depth', '1', '--branch', $Tag, $Url, $Dir)
     $actual = git -C $Dir describe --tags --exact-match
     if ($actual -ne $Tag) { throw "Cloned $Dir at '$actual', expected '$Tag'." }
+    Assert-Commit $Dir $Commit
     Write-Host "Fetched $Url at $Tag -> $Dir"
 }
 
@@ -147,10 +161,10 @@ if (-not (Get-Command cl -ErrorAction SilentlyContinue)) {
 }
 
 # --- Fetch third_party -------------------------------------------------------
-Ensure-Repo $ReDir 'https://github.com/baresip/re' $ReTag
-Ensure-Repo $BaresipDir 'https://github.com/baresip/baresip' $BaresipTag
-Ensure-Repo $RmlUiDir 'https://github.com/mikke89/RmlUi' $RmlUiTag
-Ensure-Repo $FreeTypeDir 'https://github.com/freetype/freetype' $FreeTypeTag
+Ensure-Repo $ReDir 'https://github.com/baresip/re' $ReTag $ReCommit
+Ensure-Repo $BaresipDir 'https://github.com/baresip/baresip' $BaresipTag $BaresipCommit
+Ensure-Repo $RmlUiDir 'https://github.com/mikke89/RmlUi' $RmlUiTag $RmlUiCommit
+Ensure-Repo $FreeTypeDir 'https://github.com/freetype/freetype' $FreeTypeTag $FreeTypeCommit
 Ensure-OpenSsl
 $env:OPENSSL_ROOT_DIR = $OpenSslDir
 
