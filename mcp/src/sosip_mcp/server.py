@@ -46,7 +46,7 @@ Work method: get_status first, and again whenever something fails.
    edit, delete or add one (account_card takes a password: only for test accounts on 127.0.0.1).
 4. list_devices and list_accounts for the CLI state; headless_call runs a CLI call without the window
    (loopback by default; a non-127.0.0.1 peer needs allow_external=true, only when the user asked;
-   external peers are not reachable yet: SIP is bound to 127.0.0.1 (PLAN D1)).
+   external peers are not reachable this way: the CLI modes bind SIP to 127.0.0.1).
 5. Passwords are never returned by any tool: accounts live DPAPI-protected in %APPDATA%\\sosip\\accounts.json."""
 
 mcp = FastMCP("sosip", instructions=INSTRUCTIONS, log_level="WARNING")
@@ -820,7 +820,7 @@ async def headless_call(account_id: str, peer: str, listen_port: int = 5060,
     """Register the stored account and dial peer without the window; exit 0 iff ESTABLISHED.
     peer: sip:<user>@<host>[:<port>][;params]. Loopback peers (host 127.0.0.1) only unless
     allow_external=true, which is a real call to a real peer — only when the user asked for it.
-    External peers are not reachable yet: SIP is bound to 127.0.0.1 (PLAN D1).
+    External peers are not reachable this way: the CLI modes bind SIP to 127.0.0.1.
     listen_port: 1-65535; timeout_ms: 1000-300000; hold_ms: 1-300000. Returns: rc, output, next."""
     return await call(_headless_call, account_id, peer, listen_port, timeout_ms, hold_ms, allow_external)
 

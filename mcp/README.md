@@ -6,7 +6,7 @@ and headless CLI calls. It talks to the open window over its local control chann
 and runs the existing CLI modes; the SIP engine is never reimplemented here and no
 mouse or screen capture is used.
 
-Python with the official MCP SDK (FastMCP), run by [uv](https://docs.astral.org/uv/):
+Python with the official MCP SDK (FastMCP), run by [uv](https://docs.astral.sh/uv/):
 no Python to install by hand.
 
 ## Install and connect
@@ -21,8 +21,8 @@ Then any project's `.mcp.json`:
 { "mcpServers": { "sosip": { "command": "sosip-mcp" } } }
 ```
 
-Without installing, `uvx` builds and runs it from the folder (this repository's own
-`.mcp.json` does this; it rebuilds when a source file changes):
+Without installing, `uvx` builds and runs it from the folder (it rebuilds when a
+source file changes):
 
 ```json
 { "mcpServers": { "sosip": { "command": "uvx", "args": ["--from", "<path to the repository>/mcp", "sosip-mcp"] } } }
@@ -44,8 +44,7 @@ tab, button or dial key had been pressed. The screenshot is captured by the wind
 after the next frame is presented. Passwords are never returned: `app_status`
 reports only the selected account's id and label.
 
-Commands: `status`, `set_tab`, `set_number`, `dial`, `press`, `select_account`,
-`log`, `clear_logs`, `screenshot`.
+The commands are listed in `src/ui/control.cpp`.
 
 ## Tools
 
@@ -53,12 +52,15 @@ Commands: `status`, `set_tab`, `set_number`, `dial`, `press`, `select_account`,
 |---|---|---|
 | `get_status` | exe, `--version`, whether the window runs and its status | read-only |
 | `app_status` | tab, call state, registration, typed number, selected account | read-only |
-| `app_control` | `set_tab`, `set_number`, `dial`, `press` (call/hangup/mute/accept/reject), `select_account`, `clear_logs` | destructive |
+| `app_control` | tabs, number, dial keys, call buttons, levels, devices, and the rows, menus and cards of the other tabs | destructive |
+| `app_history`, `app_contacts`, `app_accounts`, `app_devices` | what those lists show now (never passwords) | read-only |
+| `make_call`, `answer`, `hangup` | shortcuts for a call; `make_call` places a real one | destructive |
+| `add_account`, `add_contact` | shortcuts for the cards | destructive |
 | `app_log` | the window's last log lines | read-only |
 | `app_screenshot` | a picture of the client area, as a file and in the answer | |
 | `list_devices` | capture and playback devices as the app names them | read-only |
 | `list_accounts` | stored accounts (id, login, server; never passwords) | read-only |
-| `headless_call` | register and dial without the window; loopback only unless `allow_external` | destructive |
+| `headless_call` | register and dial without the window; it binds SIP to 127.0.0.1, so only loopback peers are reachable | destructive |
 
 ## Tests
 
