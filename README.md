@@ -114,7 +114,10 @@ The repository has git hooks that refuse secrets and paths of one machine. Turn 
 The software is provided as is, without warranty of any kind. Laws on recording calls differ between countries: tell
 the other side, and get their consent where the law asks for it. Do not rely on sosip for emergency calls.
 
-## Third-party licences
+## Licences
+
+The code: MIT with a rider that grants no rights to OpenAI, Anthropic and those acting for them, see
+[LICENSE](LICENSE). The libraries and the fonts keep their own licences:
 
 | what | licence |
 |---|---|
