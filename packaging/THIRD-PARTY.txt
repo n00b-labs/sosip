@@ -1,0 +1,24 @@
+Third-party parts of sosip @VERSION@
+
+The program itself is under the licence in ..\LICENSE. These parts keep their own; the texts are in this folder.
+
+Linked into sosip.exe:
+
+- re 4.14.0, https://github.com/baresip/re: BSD 3-Clause (re.txt).
+  Its CRC-32 table: COPYRIGHT (C) 1986 Gary S. Brown. You may use this program, or code or tables extracted from it,
+  as desired without restriction.
+- baresip 4.14.0, https://github.com/baresip/baresip: BSD 3-Clause (baresip.txt).
+  Parts of re and baresip are also copyright of Sebastian Reimers, Christian Spielberger, commend.com,
+  AGFEO GmbH & Co. KG, Media Magic Technologies and Divus GmbH, under the same licence.
+  The netstring code is in the public domain, adapted from https://github.com/PeterScott/netstring-c/.
+- RmlUi 6.3, https://github.com/mikke89/RmlUi: MIT (rmlui.txt).
+  With robin_hood and itlib inside it: MIT (rmlui-containers.txt).
+- FreeType 2.13.3, https://freetype.org: the FreeType License (freetype.txt, freetype-FTL.txt).
+  Portions of this software are copyright (c) 2024 The FreeType Project (www.freetype.org). All rights reserved.
+  With the BDF and PCF drivers (freetype-bdf.txt, freetype-pcf.txt) and zlib 1.3 (freetype-zlib.txt) inside it.
+- OpenSSL 4.0.3, https://www.openssl.org: Apache License 2.0 (openssl.txt).
+- The Microsoft Visual C++ runtime, linked in statically.
+
+Beside it, in ..\assets\ui\fonts:
+
+- Play and Russo One: SIL Open Font License 1.1 (Play-OFL.txt and RussoOne-OFL.txt, beside the fonts).
