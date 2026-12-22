@@ -23,10 +23,12 @@ def start_fake_app(control_file, token="secret", status_payload=None, refuse=Non
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
+            # Read the whole request first, as the window does: closing a socket with
+            # unread data resets the connection on Windows, and the 401 is lost.
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             if self.headers.get("Authorization") != f"Bearer {token}":
                 self._send(401, {"ok": False, "error": "bad token"})
                 return
-            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             args = json.loads(body.get("args_json", "{}"))
             command = body.get("command")
             state["calls"].append((command, args))
