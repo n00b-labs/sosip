@@ -1,32 +1,23 @@
 /*
- * sosip - "graphite paper" theme.
+ * sosip - "1996 space" theme.
  *
- * Off-white framed panels on a cool grey-blue dotted background, small
- * bold uppercase Consolas labels, dotted rules, one teal accent for the
- * primary action, solid brick red for hang up / reject, a thin segmented
- * status bar at the bottom. All lengths are in dp. Designed for a
- * 400 x 640 dp client area.
+ * A black starfield behind deep indigo panels, comic yellow headings,
+ * planet colours for the controls (blue keys, purple R / + / C, green Call,
+ * red Hang up, orange accents) and the bevelled, gradient-filled buttons of
+ * mid-90s web pages and console menus. Colours only: sizes and positions
+ * are those of the layout below. All lengths are in dp, for a 400 x 640 dp
+ * client area.
  *
  * Palette
- *   page background   #dfe4e7  (dots: dots.tga, #6f7f8a at low alpha)
- *   panel             #f8f8f5   panel title / bars  #eceee9
- *   inactive tab      #d5dbdf   key / field         #fdfdfb / #ffffff
- *   ink               #22292f   ink soft            #4c565f
- *   muted             #76828b   faint rule          #a9b3ba
- *   outline           #3a434b   light outline       #c9d0d5 / #c3cbd1
- *   teal (primary)    fill #d3ebe5, hover #c2e3db, press #aed8ce,
- *                     outline #2b7a70, text #1b5e55
- *   red (hang up)     fill #b8432f, hover #a73a28, press #93311f,
- *                     outline #7f2a1c, text #ffffff
- *   red (remove)      outline #a8432f, text #9a3523 on #fdfdfb
- *   slate (outgoing section headers)  #46658a, rule #9fb2c8
- *   ochre (incoming, ringing)         #9a6a12, rule #d2b67a, fill #f7eed9
- *   amber (muted, registering) #d69a2c / fill #f9e6c4, text #7a5210
- *   green (online)    #3c9a6a    red (offline/failed) #c4523f / #b4402f
- *   history arrows    out slate #46658a, in green #3c9a6a, missed red #b4402f
- *                     (white arrow_*.tga tinted with image-color)
- *   contacts          avatar fill #dfe7ec / text #46658a, star amber #d69a2c
- *   card overlay      #22292f66 over the window
+ *   page background   #000000 (stars.tga)   panel      #0d0b2b
+ *   bars              #1a1650               surface    #151243
+ *   field             #05041a               outline    #5a52c8
+ *   ink #f4f1ff  soft #c9c4f0  muted #9a93d6  placeholder #7a73bd
+ *   heading yellow    #ffe81f               accent cyan #2ad4ff
+ *   orange #ffa52e    amber #ffc400         green #34e03a
+ *   red               #ff3b2a, text #ff6a4d, button #c81c16
+ *
+ * The gradients and bevels are at the end of the file ("retro surfaces").
  *
  * RmlUi has no user-agent style sheet: every element is inline unless set
  * here, and the default text colour is white.
@@ -51,13 +42,13 @@ body
 	margin: 0dp;
 	padding: 0dp;
 	box-sizing: border-box;
-	background-color: #dfe4e7;
-	decorator: image(dots.tga repeat);
+	background-color: #000000;
+	decorator: image(stars.tga repeat);
 	font-family: "Segoe UI";
 	font-size: 13dp;
 	font-weight: normal;
 	line-height: 1.3;
-	color: #22292f;
+	color: #f4f1ff;
 }
 
 button
@@ -65,7 +56,7 @@ button
 	box-sizing: border-box;
 	text-align: center;
 	white-space: nowrap;
-	color: #22292f;
+	color: #f4f1ff;
 }
 
 /* Scrollbars (popups, account page, logs). */
@@ -77,25 +68,25 @@ scrollbarvertical
 
 scrollbarvertical slidertrack
 {
-	background-color: #e6eaec;
+	background-color: #151243;
 	border-radius: 4dp;
 }
 
 scrollbarvertical sliderbar
 {
 	min-height: 24dp;
-	background-color: #b6c0c7;
+	background-color: #5b549c;
 	border-radius: 4dp;
 }
 
 scrollbarvertical sliderbar:hover
 {
-	background-color: #98a4ad;
+	background-color: #7c74d6;
 }
 
 scrollbarvertical sliderbar:active
 {
-	background-color: #7c8993;
+	background-color: #9a93ff;
 }
 
 scrollbarvertical sliderarrowdec,
@@ -114,14 +105,14 @@ scrollbarhorizontal
 
 scrollbarhorizontal slidertrack
 {
-	background-color: #e6eaec;
+	background-color: #151243;
 	border-radius: 4dp;
 }
 
 scrollbarhorizontal sliderbar
 {
 	min-width: 24dp;
-	background-color: #b6c0c7;
+	background-color: #5b549c;
 	border-radius: 4dp;
 }
 
@@ -168,10 +159,10 @@ scrollbarhorizontal sliderbar
 	height: 24dp;
 	padding: 1dp 6dp 0dp 6dp; /* optical: Consolas sits high */
 	line-height: 22dp;
-	border: 1dp #3a434b;
+	border: 1dp #5a52c8;
 	border-radius: 3dp 3dp 0dp 0dp;
-	background-color: #d5dbdf;
-	color: #66727b;
+	background-color: #241f66;
+	color: #b3adea;
 	font-family: "Consolas";
 	font-size: 11dp;
 	font-weight: bold;
@@ -186,13 +177,13 @@ scrollbarhorizontal sliderbar
 
 #tabbar button:hover
 {
-	background-color: #eceee9;
-	color: #22292f;
+	background-color: #1a1650;
+	color: #f4f1ff;
 }
 
 #tabbar button:active
 {
-	background-color: #cbd2d7;
+	background-color: #2e2880;
 }
 
 /* The active tab is taller and opens into the panel title bar below it. */
@@ -203,9 +194,9 @@ scrollbarhorizontal sliderbar
 	z-index: 1; /* its borders over the neighbours' shared ones */
 	height: 27dp;
 	line-height: 25dp;
-	background-color: #f8f8f5; /* the page's own colour: tab and page are one */
-	border-bottom-color: #f8f8f5;
-	color: #22292f;
+	background-color: #0d0b2b; /* the page's own colour: tab and page are one */
+	border-bottom-color: #0d0b2b;
+	color: #f4f1ff;
 }
 
 /* ---------------------------------------------------------------- panels */
@@ -216,9 +207,9 @@ scrollbarhorizontal sliderbar
 	flex-direction: column;
 	flex: 1;
 	min-height: 0dp;
-	background-color: #f8f8f5;
-	border: 1dp #3a434b;
-	box-shadow: #3a434b30 3dp 3dp 0dp;
+	background-color: #0d0b2b;
+	border: 1dp #5a52c8;
+	box-shadow: #000000a0 3dp 3dp 0dp;
 }
 
 /* Title bar + thin double rule: the title's bottom outline, 2dp of paper,
@@ -228,23 +219,23 @@ scrollbarhorizontal sliderbar
 	flex-shrink: 0;
 	height: 26dp;
 	line-height: 25dp;
-	border-bottom: 1dp #3a434b;
+	border-bottom: 1dp #5a52c8;
 	margin-bottom: 2dp;
-	background-color: #eceee9;
+	background-color: #1a1650;
 	text-align: center;
 	font-family: "Consolas";
 	font-size: 11dp;
 	font-weight: bold;
 	letter-spacing: 2dp;
 	text-transform: uppercase;
-	color: #22292f;
+	color: #f4f1ff;
 }
 
 .panel-body
 {
 	flex: 1;
 	min-height: 0dp;
-	border-top: 1dp #3a434b;
+	border-top: 1dp #5a52c8;
 	padding: 12dp;
 }
 
@@ -287,7 +278,7 @@ scrollbarhorizontal sliderbar
 	letter-spacing: 1.5dp;
 	text-transform: uppercase;
 	white-space: nowrap;
-	color: #76828b;
+	color: #9a93d6;
 }
 
 .sec-rule
@@ -295,13 +286,13 @@ scrollbarhorizontal sliderbar
 	flex: 1;
 	min-width: 0dp;
 	height: 1px; /* a hairline: whole pixels at any scale (see above) */
-	decorator: repeating-linear-gradient(to right, #a9b3ba 0dp, #a9b3ba 1dp, #a9b3ba00 1dp, #a9b3ba00 3dp);
+	decorator: repeating-linear-gradient(to right, #5a52c8 0dp, #5a52c8 1dp, #5a52c800 1dp, #5a52c800 3dp);
 }
 
-.sec.out .sec-label { color: #46658a; }
-.sec.out .sec-rule  { decorator: repeating-linear-gradient(to right, #9fb2c8 0dp, #9fb2c8 1dp, #9fb2c800 1dp, #9fb2c800 3dp); }
-.sec.in .sec-label  { color: #9a6a12; }
-.sec.in .sec-rule   { decorator: repeating-linear-gradient(to right, #d2b67a 0dp, #d2b67a 1dp, #d2b67a00 1dp, #d2b67a00 3dp); }
+.sec.out .sec-label { color: #ffa52e; }
+.sec.out .sec-rule  { decorator: repeating-linear-gradient(to right, #ffa52e 0dp, #ffa52e 1dp, #ffa52e00 1dp, #ffa52e00 3dp); }
+.sec.in .sec-label  { color: #ffe81f; }
+.sec.in .sec-rule   { decorator: repeating-linear-gradient(to right, #ffc400 0dp, #ffc400 1dp, #ffc40000 1dp, #ffc40000 3dp); }
 
 /* Field row: small bold mono label on the left, control on the right. */
 .field-row
@@ -329,7 +320,7 @@ scrollbarhorizontal sliderbar
 	font-weight: bold;
 	letter-spacing: 0.5dp;
 	white-space: nowrap;
-	color: #4c565f;
+	color: #c9c4f0;
 }
 
 .field-row input,
@@ -349,38 +340,38 @@ input.password
 	height: 28dp;
 	padding: 3dp 8dp 5dp 8dp; /* optical: Segoe UI sits low */
 	line-height: 18dp;
-	border: 1dp #3a434b;
+	border: 1dp #5a52c8;
 	border-radius: 2dp;
-	background-color: #ffffff;
+	background-color: #05041a;
 	font-family: "Segoe UI";
 	font-size: 13dp;
-	color: #22292f;
-	caret-color: #2b7a70;
+	color: #f4f1ff;
+	caret-color: #2ad4ff;
 }
 
 input.text:hover,
 input.password:hover
 {
-	border-color: #2b7a70;
+	border-color: #2ad4ff;
 }
 
 input.text:focus,
 input.password:focus
 {
-	border-color: #2b7a70;
-	background-color: #fbfffe;
+	border-color: #2ad4ff;
+	background-color: #0a0830;
 }
 
 input.text:placeholder-shown,
 input.password:placeholder-shown
 {
-	color: #a3adb4;
+	color: #7a73bd;
 }
 
 input selection
 {
-	background-color: #bfe0d9;
-	color: #1d2b29;
+	background-color: #2ad4ff;
+	color: #000000;
 }
 
 /* Chooser: a button that opens a popup list, with a chevron on the right. */
@@ -397,30 +388,30 @@ input selection
 	height: 30dp;
 	padding: 0dp 30dp 0dp 10dp;
 	line-height: 27dp; /* optical: Segoe UI sits low */
-	border: 1dp #3a434b;
+	border: 1dp #5a52c8;
 	border-radius: 2dp;
-	background-color: #ffffff;
+	background-color: #05041a;
 	text-align: left;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	font-family: "Segoe UI";
 	font-size: 13dp;
-	color: #22292f;
+	color: #f4f1ff;
 }
 
 #acct_btn:hover,
 #mic_btn:hover,
 #speaker_btn:hover
 {
-	border-color: #2b7a70;
-	background-color: #fbfffe;
+	border-color: #2ad4ff;
+	background-color: #0a0830;
 }
 
 #acct_btn:active,
 #mic_btn:active,
 #speaker_btn:active
 {
-	background-color: #eef6f4;
+	background-color: #1f1a5c;
 }
 
 /* Account switching is refused during a call. */
@@ -428,9 +419,9 @@ input selection
 #acct_btn.disabled:hover,
 #acct_btn.disabled:active
 {
-	border-color: #c6ced3;
-	background-color: #eef0ed;
-	color: #98a2a9;
+	border-color: #2c2770;
+	background-color: #100e36;
+	color: #8a83c8;
 }
 
 .chev
@@ -460,9 +451,9 @@ input selection
 	max-height: 210dp;
 	overflow-y: auto;
 	padding: 3dp 0dp;
-	border: 1dp #3a434b;
-	background-color: #fdfdfb;
-	box-shadow: #3a434b30 3dp 3dp 0dp;
+	border: 1dp #5a52c8;
+	background-color: #151243;
+	box-shadow: #000000a0 3dp 3dp 0dp;
 	z-index: 20;
 }
 
@@ -472,30 +463,30 @@ input selection
 	height: 26dp;
 	line-height: 26dp;
 	padding: 0dp 10dp 2dp 9dp; /* optical: Segoe UI sits low; 28dp in all */
-	border-left: 3dp #fdfdfb00;
+	border-left: 3dp #15124300;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	font-family: "Segoe UI";
 	font-size: 13dp;
-	color: #22292f;
+	color: #f4f1ff;
 }
 
 .popup-item:hover
 {
-	background-color: #eef6f4;
+	background-color: #1f1a5c;
 }
 
 .popup-item:active
 {
-	background-color: #d3ebe5;
+	background-color: #0b4d86;
 }
 
 .popup-item.selected
 {
-	border-left-color: #2b7a70;
-	background-color: #e3f1ed;
-	color: #1b5e55;
+	border-left-color: #2ad4ff;
+	background-color: #12345f;
+	color: #8cf0ff;
 	font-weight: bold;
 }
 
@@ -517,9 +508,9 @@ input selection
 {
 	flex-shrink: 0;
 	margin-bottom: 10dp;
-	border: 1dp #3a434b;
+	border: 1dp #5a52c8;
 	border-radius: 2dp;
-	background-color: #ffffff;
+	background-color: #05041a;
 }
 
 #number_input
@@ -530,23 +521,23 @@ input selection
 	line-height: 26dp;
 	border-width: 0dp;
 	border-radius: 0dp;
-	background-color: #ffffff;
+	background-color: #05041a;
 	text-align: center;
 	font-family: "Consolas";
 	font-size: 22dp;
-	color: #22292f;
+	color: #f4f1ff;
 }
 
 #number_input:hover,
 #number_input:focus
 {
-	background-color: #fbfffe;
+	background-color: #0a0830;
 }
 
 #number_input:placeholder-shown
 {
 	font-size: 14dp;
-	color: #a3adb4;
+	color: #7a73bd;
 }
 
 #call_status
@@ -554,8 +545,8 @@ input selection
 	height: 20dp;
 	line-height: 19dp;
 	padding: 2dp 10dp 0dp 10dp; /* optical: Consolas sits high */
-	border-top: 1dp #dde2e4;
-	background-color: #f2f4f1;
+	border-top: 1dp #2c2770;
+	background-color: #100e36;
 	text-align: center;
 	white-space: nowrap;
 	overflow: hidden;
@@ -564,14 +555,14 @@ input selection
 	font-size: 11dp;
 	font-weight: bold;
 	letter-spacing: 0.5dp;
-	color: #76828b;
+	color: #9a93d6;
 }
 
-#call_status.idle      { color: #76828b; }
-#call_status.ringing   { color: #9a6a12; background-color: #f7eed9; }
-#call_status.connected { color: #1b5e55; background-color: #e3f1ed; }
-#call_status.ending    { color: #76828b; }
-#call_status.failed    { color: #b4402f; background-color: #f2f4f1; }
+#call_status.idle      { color: #9a93d6; }
+#call_status.ringing   { color: #ffe81f; background-color: #4a3200; }
+#call_status.connected { color: #8cf0ff; background-color: #12345f; }
+#call_status.ending    { color: #9a93d6; }
+#call_status.failed    { color: #ff6a4d; background-color: #100e36; }
 
 /* Dial pad: 3 x 4 keys that share the free height. */
 #dialpad
@@ -601,16 +592,16 @@ input selection
 	align-items: center;
 	flex: 1;
 	min-width: 0dp;
-	border: 1dp #3a434b;
+	border: 1dp #5a52c8;
 	border-bottom-width: 3dp;
 	border-radius: 4dp;
-	background-color: #fdfdfb;
+	background-color: #151243;
 }
 
 .dial-row button:hover
 {
-	background-color: #f2faf8;
-	border-color: #2b7a70;
+	background-color: #221d68;
+	border-color: #2ad4ff;
 }
 
 /* Pressed: the key sinks by its 2dp bottom edge. */
@@ -618,8 +609,8 @@ input selection
 {
 	margin-top: 2dp;
 	border-bottom-width: 1dp;
-	background-color: #d3ebe5;
-	border-color: #2b7a70;
+	background-color: #0b4d86;
+	border-color: #2ad4ff;
 }
 
 .digit
@@ -629,7 +620,7 @@ input selection
 	line-height: 22dp;
 	font-family: "Consolas";
 	font-size: 20dp;
-	color: #22292f;
+	color: #f4f1ff;
 }
 
 .letters
@@ -641,21 +632,21 @@ input selection
 	font-size: 9dp;
 	font-weight: bold;
 	letter-spacing: 1.5dp;
-	color: #8a959d;
+	color: #35d6f0;
 }
 
-.dial-row button:active .digit   { color: #1b5e55; }
-.dial-row button:active .letters { color: #2b7a70; }
+.dial-row button:active .digit   { color: #8cf0ff; }
+.dial-row button:active .letters { color: #2ad4ff; }
 
 /* R / + / C: the function row under the digits, a quieter key. */
 .fn-row button
 {
-	background-color: #eef1ee;
+	background-color: #2a1660;
 }
 
 .fn-row .digit
 {
-	color: #2b7a70;
+	color: #2ad4ff;
 	font-weight: bold;
 }
 
@@ -670,15 +661,15 @@ input selection
 .fn-row button.disabled:active
 {
 	margin-top: 0dp;
-	border-color: #c6ced3;
+	border-color: #2c2770;
 	border-bottom-width: 3dp;
-	background-color: #f2f4f1;
+	background-color: #100e36;
 }
 
 .fn-row button.disabled .digit,
 .fn-row button.disabled .letters
 {
-	color: #b6c0c7;
+	color: #5b549c;
 }
 
 /* Call controls: one of the three rows is visible at a time. */
@@ -697,16 +688,16 @@ input selection
 	height: 42dp;
 	padding-top: 1dp; /* optical: Consolas sits high */
 	line-height: 38dp;
-	border: 1dp #3a434b;
+	border: 1dp #5a52c8;
 	border-bottom-width: 3dp;
 	border-radius: 4dp;
-	background-color: #fdfdfb;
+	background-color: #151243;
 	font-family: "Consolas";
 	font-size: 14dp;
 	font-weight: bold;
 	letter-spacing: 2dp;
 	text-transform: uppercase;
-	color: #22292f;
+	color: #f4f1ff;
 }
 
 .controls button:active
@@ -719,65 +710,65 @@ input selection
 #call_btn,
 #accept_btn
 {
-	background-color: #d3ebe5;
-	border-color: #2b7a70;
-	color: #1b5e55;
+	background-color: #0b4d86;
+	border-color: #2ad4ff;
+	color: #8cf0ff;
 }
 
 #call_btn:hover,
 #accept_btn:hover
 {
-	background-color: #c2e3db;
+	background-color: #1063a8;
 }
 
 #call_btn:active,
 #accept_btn:active
 {
-	background-color: #aed8ce;
+	background-color: #083a66;
 }
 
 #hangup_btn,
 #reject_btn
 {
 	flex: 1.4;
-	background-color: #b8432f;
-	border-color: #7f2a1c;
+	background-color: #c81c16;
+	border-color: #ff8a5c;
 	color: #ffffff;
 }
 
 #hangup_btn:hover,
 #reject_btn:hover
 {
-	background-color: #a73a28;
+	background-color: #e23024;
 }
 
 #hangup_btn:active,
 #reject_btn:active
 {
-	background-color: #93311f;
+	background-color: #9c1410;
 }
 
 #mute_btn:hover
 {
-	background-color: #eceee9;
+	background-color: #1a1650;
 }
 
 #mute_btn:active
 {
-	background-color: #d5dbdf;
+	background-color: #241f66;
 }
 
 /* Muted: amber, so the state is visible at a glance. */
 #mute_btn.on
 {
-	background-color: #f9e6c4;
-	border-color: #a8741c;
-	color: #7a5210;
+	background-color: #6b4a00;
+	border-color: #ffc400;
+	color: #ffe81f;
 }
 
 #mute_btn.on:hover
 {
-	background-color: #f4dbad;
+	background-color: #855d00;
 }
 
 /* Speaker / microphone level: icon (mute toggle) | slider | percent.
@@ -805,11 +796,11 @@ input selection
 	width: 30dp;
 	height: 24dp;
 	margin-right: 10dp;
-	border: 1dp #c3cbd1;
+	border: 1dp #3b3499;
 	border-radius: 3dp;
-	background-color: #fdfdfb;
+	background-color: #151243;
 	decorator: image(speaker.tga);
-	image-color: #2b7a70;
+	image-color: #2ad4ff;
 }
 
 .level-row.mic .level-icon
@@ -819,16 +810,16 @@ input selection
 
 .level-icon:hover
 {
-	border-color: #2b7a70;
-	background-color: #f2faf8;
+	border-color: #2ad4ff;
+	background-color: #221d68;
 }
 
 .level-row.muted .level-icon
 {
-	border-color: #c4523f;
-	background-color: #f6ebe7;
+	border-color: #ff3b2a;
+	background-color: #45101a;
 	decorator: image(speaker_off.tga);
-	image-color: #b4402f;
+	image-color: #ff6a4d;
 }
 
 .level-row.mic.muted .level-icon
@@ -839,8 +830,8 @@ input selection
 /* No device (or it cannot be read): everything greyed. */
 .level-row.unavailable .level-icon
 {
-	border-color: #dde2e4;
-	image-color: #b6c0c7;
+	border-color: #2c2770;
+	image-color: #5b549c;
 }
 
 /* Range geometry (RmlUi WidgetSlider): the track is placed at its own
@@ -860,7 +851,7 @@ input.range slidertrack
 	margin-top: 8dp;
 	height: 4dp;
 	border-radius: 2dp;
-	background-color: #d5dbdf;
+	background-color: #241f66;
 }
 
 input.range sliderprogress
@@ -868,7 +859,7 @@ input.range sliderprogress
 	margin-top: 0dp;
 	height: 4dp;
 	border-radius: 2dp;
-	background-color: #2b7a70;
+	background-color: #2ad4ff;
 }
 
 input.range sliderbar
@@ -879,21 +870,21 @@ input.range sliderbar
 	margin-top: 4dp;
 	margin-left: -6dp;
 	margin-right: -6dp;
-	border: 1dp #2b7a70;
+	border: 1dp #2ad4ff;
 	border-radius: 6dp;
-	background-color: #fdfdfb;
+	background-color: #151243;
 }
 
 input.range sliderbar:hover,
 input.range slidertrack:hover + sliderbar
 {
-	background-color: #d3ebe5;
+	background-color: #0b4d86;
 }
 
 input.range sliderbar:active,
 input.range slidertrack:active + sliderbar
 {
-	background-color: #aed8ce;
+	background-color: #083a66;
 }
 
 input.range sliderarrowdec,
@@ -906,13 +897,13 @@ input.range sliderarrowinc
 .level-row.muted sliderprogress,
 .level-row.unavailable sliderprogress
 {
-	background-color: #a9b3ba;
+	background-color: #5a52c8;
 }
 
 .level-row.muted sliderbar,
 .level-row.unavailable sliderbar
 {
-	border-color: #a9b3ba;
+	border-color: #5a52c8;
 }
 
 .level-value
@@ -925,7 +916,7 @@ input.range sliderarrowinc
 	font-family: "Consolas";
 	font-size: 11dp;
 	font-weight: bold;
-	color: #4c565f;
+	color: #c9c4f0;
 }
 
 /* DND / AA / CONF / REC: small toggles, state by class. */
@@ -945,49 +936,49 @@ input.range sliderarrowinc
 	height: 24dp;
 	padding-top: 1dp; /* optical: Consolas sits high */
 	line-height: 22dp;
-	border: 1dp #a9b3ba;
+	border: 1dp #5a52c8;
 	border-radius: 3dp;
-	background-color: #fdfdfb;
+	background-color: #151243;
 	font-family: "Consolas";
 	font-size: 10dp;
 	font-weight: bold;
 	letter-spacing: 1.5dp;
-	color: #66727b;
+	color: #b3adea;
 }
 
 .toggles button:hover
 {
-	border-color: #2b7a70;
-	color: #22292f;
+	border-color: #2ad4ff;
+	color: #f4f1ff;
 }
 
 #tog_aa.on
 {
-	border-color: #2b7a70;
-	background-color: #d3ebe5;
-	color: #1b5e55;
+	border-color: #2ad4ff;
+	background-color: #0b4d86;
+	color: #8cf0ff;
 }
 
 #tog_dnd.on
 {
-	border-color: #a8741c;
-	background-color: #f9e6c4;
-	color: #7a5210;
+	border-color: #ffc400;
+	background-color: #6b4a00;
+	color: #ffe81f;
 }
 
 #tog_rec.on
 {
-	border-color: #7f2a1c;
-	background-color: #b8432f;
+	border-color: #ff8a5c;
+	background-color: #c81c16;
 	color: #ffffff;
 }
 
 .toggles button.disabled,
 .toggles button.disabled:hover
 {
-	border-color: #dde2e4;
-	background-color: #f2f4f1;
-	color: #b6c0c7;
+	border-color: #2c2770;
+	background-color: #100e36;
+	color: #5b549c;
 }
 
 /* ---------------------------------------------------------- account page */
@@ -1012,35 +1003,35 @@ input.range sliderarrowinc
 	height: 28dp;
 	padding-top: 1dp; /* optical: Consolas sits high */
 	line-height: 26dp;
-	border: 1dp #3a434b;
+	border: 1dp #5a52c8;
 	border-radius: 2dp;
-	background-color: #fdfdfb;
+	background-color: #151243;
 	font-family: "Consolas";
 	font-size: 11dp;
 	font-weight: bold;
 	letter-spacing: 1.5dp;
-	color: #66727b;
+	color: #b3adea;
 }
 
 #transport_udp:hover,
 #transport_tcp:hover
 {
-	background-color: #f2faf8;
-	color: #22292f;
+	background-color: #221d68;
+	color: #f4f1ff;
 }
 
 #transport_udp:active,
 #transport_tcp:active
 {
-	background-color: #c2e3db;
+	background-color: #1063a8;
 }
 
 #transport_udp.selected,
 #transport_tcp.selected
 {
-	background-color: #d3ebe5;
-	border-color: #2b7a70;
-	color: #1b5e55;
+	background-color: #0b4d86;
+	border-color: #2ad4ff;
+	color: #8cf0ff;
 }
 
 /* Device save errors and similar, under the device choosers; no box, so
@@ -1052,7 +1043,7 @@ input.range sliderarrowinc
 	font-family: "Segoe UI";
 	font-size: 12dp;
 	font-weight: bold;
-	color: #b4402f;
+	color: #ff6a4d;
 }
 
 /* Account list: one row per account; the active one has the teal bar,
@@ -1064,20 +1055,20 @@ input.range sliderarrowinc
 
 #account_new
 {
-	border-color: #2b7a70;
-	background-color: #d3ebe5;
-	color: #1b5e55;
+	border-color: #2ad4ff;
+	background-color: #0b4d86;
+	color: #8cf0ff;
 }
 
-#account_new:hover  { background-color: #c2e3db; }
-#account_new:active { background-color: #aed8ce; }
+#account_new:hover  { background-color: #1063a8; }
+#account_new:active { background-color: #083a66; }
 
 #account_list,
 #account_empty
 {
-	border: 1dp #3a434b;
+	border: 1dp #5a52c8;
 	border-radius: 2dp;
-	background-color: #fdfdfb;
+	background-color: #151243;
 }
 
 #account_list.hidden
@@ -1094,7 +1085,7 @@ input.range sliderarrowinc
 	font-size: 11dp;
 	font-weight: bold;
 	letter-spacing: 1dp;
-	color: #98a2a9;
+	color: #8a83c8;
 }
 
 #account_empty.shown
@@ -1108,20 +1099,20 @@ input.range sliderarrowinc
 	flex-direction: row;
 	align-items: center;
 	padding: 6dp 10dp 6dp 7dp;
-	border-left: 3dp #fdfdfb00;
-	border-bottom: 1dp #e7eaeb;
+	border-left: 3dp #15124300;
+	border-bottom: 1dp #262063;
 }
 
 .acct-item:hover
 {
-	background-color: #eef6f4;
+	background-color: #1f1a5c;
 }
 
 .acct-item.active,
 .acct-item.active:hover
 {
-	border-left-color: #2b7a70;
-	background-color: #e3f1ed;
+	border-left-color: #2ad4ff;
+	background-color: #12345f;
 }
 
 .acct-dot
@@ -1131,14 +1122,14 @@ input.range sliderarrowinc
 	width: 12dp;
 	height: 12dp;
 	margin-right: 12dp;
-	border: 1px #a7b0b6;
+	border: 1px #8a83c8;
 	border-radius: 6dp;
-	background-color: #a7b0b600;
+	background-color: #8a83c800;
 }
 
-.acct-dot.online      { background-color: #3c9a6a; border-color: #2c7a52; }
-.acct-dot.registering { background-color: #d69a2c; border-color: #a8741c; }
-.acct-dot.offline     { background-color: #c4523f; border-color: #993b2c; }
+.acct-dot.online      { background-color: #34e03a; border-color: #8dff6a; }
+.acct-dot.registering { background-color: #ffc400; border-color: #ffc400; }
+.acct-dot.offline     { background-color: #ff3b2a; border-color: #ffb09a; }
 
 .acct-status
 {
@@ -1151,12 +1142,12 @@ input.range sliderarrowinc
 	font-size: 10dp;
 	font-weight: bold;
 	letter-spacing: 0.5dp;
-	color: #76828b;
+	color: #9a93d6;
 }
 
-.acct-status.online      { color: #2c7a52; }
-.acct-status.registering { color: #9a6a12; }
-.acct-status.offline     { color: #b4402f; }
+.acct-status.online      { color: #8dff6a; }
+.acct-status.registering { color: #ffe81f; }
+.acct-status.offline     { color: #ff6a4d; }
 
 .acct-badge
 {
@@ -1165,9 +1156,9 @@ input.range sliderarrowinc
 	padding: 1dp 6dp 0dp 6dp; /* optical: Consolas sits high */
 	height: 15dp;
 	line-height: 15dp;
-	border: 1dp #2b7a70;
+	border: 1dp #2ad4ff;
 	border-radius: 2dp;
-	background-color: #2b7a70;
+	background-color: #2ad4ff;
 	font-family: "Consolas";
 	font-size: 9dp;
 	font-weight: bold;
@@ -1181,7 +1172,7 @@ input.range sliderarrowinc
 	text-align: center;
 	font-family: "Segoe UI";
 	font-size: 11dp;
-	color: #98a2a9;
+	color: #8a83c8;
 }
 
 #devices_hint
@@ -1190,7 +1181,7 @@ input.range sliderarrowinc
 	margin-bottom: 8dp;
 	font-family: "Segoe UI";
 	font-size: 12dp;
-	color: #9a6a12;
+	color: #ffe81f;
 }
 
 #devices_hint.shown
@@ -1209,27 +1200,27 @@ input.range sliderarrowinc
 	margin-left: 6dp;
 	padding: 1dp 7dp 0dp 7dp; /* optical: Consolas sits high */
 	line-height: 26dp;
-	border: 1dp #3a434b;
+	border: 1dp #5a52c8;
 	border-radius: 2dp;
-	background-color: #fdfdfb;
+	background-color: #151243;
 	font-family: "Consolas";
 	font-size: 10dp;
 	font-weight: bold;
 	letter-spacing: 0.5dp;
 	text-transform: uppercase;
-	color: #4c565f;
+	color: #c9c4f0;
 }
 
-.small-btn:hover  { background-color: #f2faf8; border-color: #2b7a70; color: #1b5e55; }
-.small-btn:active { background-color: #d3ebe5; }
+.small-btn:hover  { background-color: #221d68; border-color: #2ad4ff; color: #8cf0ff; }
+.small-btn:active { background-color: #0b4d86; }
 
 .small-btn.disabled,
 .small-btn.disabled:hover,
 .small-btn.disabled:active
 {
-	border-color: #dde2e4;
-	background-color: #f2f4f1;
-	color: #b6c0c7;
+	border-color: #2c2770;
+	background-color: #100e36;
+	color: #5b549c;
 }
 
 /* ---- Settings groups (OpenPencil's pattern): a bordered group of rows split
@@ -1237,9 +1228,9 @@ input.range sliderarrowinc
    and one control on the right; every row has the same height and right edge. */
 .set-group
 {
-	border: 1dp #c3cbd1;
+	border: 1dp #3b3499;
 	border-radius: 3dp;
-	background-color: #fdfdfb;
+	background-color: #151243;
 }
 
 .set-group + .set-group
@@ -1259,7 +1250,7 @@ input.range sliderarrowinc
 /* Between rows: a hairline, whole pixels at any scale (see .sec-rule). */
 .set-row + .set-row
 {
-	border-top: 1px #e1e5e8;
+	border-top: 1px #262063;
 }
 
 .set-text
@@ -1281,7 +1272,7 @@ input.range sliderarrowinc
 	font-family: "Segoe UI";
 	font-size: 13dp;
 	line-height: 17dp;
-	color: #22292f;
+	color: #f4f1ff;
 }
 
 .set-hint
@@ -1294,12 +1285,12 @@ input.range sliderarrowinc
 	font-family: "Segoe UI";
 	font-size: 11dp;
 	line-height: 14dp;
-	color: #76828b;
+	color: #9a93d6;
 }
 
 .set-hint.error
 {
-	color: #b4402f;
+	color: #ff6a4d;
 }
 
 /* A chooser on the right of a row; long names end in an ellipsis, the
@@ -1334,12 +1325,12 @@ input.range sliderarrowinc
 	width: 8dp;
 	height: 8dp;
 	margin-right: 8dp;
-	border: 1px #a7b0b6;
+	border: 1px #8a83c8;
 	border-radius: 4dp;
 }
 
-#mcp_dot.running { background-color: #3c9a6a; border-color: #2c7a52; }
-#mcp_dot.error   { background-color: #c4523f; border-color: #993b2c; }
+#mcp_dot.running { background-color: #34e03a; border-color: #8dff6a; }
+#mcp_dot.error   { background-color: #ff3b2a; border-color: #ffb09a; }
 
 #mcp_status
 {
@@ -1352,10 +1343,10 @@ input.range sliderarrowinc
 	font-family: "Segoe UI";
 	font-size: 13dp;
 	line-height: 17dp;
-	color: #22292f;
+	color: #f4f1ff;
 }
 
-#mcp_status.error { color: #b4402f; }
+#mcp_status.error { color: #ff6a4d; }
 
 /* A toggle switch made from the checkbox input: track + round knob. */
 input.checkbox.switch
@@ -1383,8 +1374,8 @@ input.checkbox.switch:checked
 #mcp_port.invalid:hover,
 #mcp_port.invalid:focus
 {
-	border-color: #b4402f;
-	background-color: #fdf3f1;
+	border-color: #ff6a4d;
+	background-color: #3a0a12;
 }
 
 /* A read-only value with icon buttons inside its box. */
@@ -1398,9 +1389,9 @@ input.checkbox.switch:checked
 	box-sizing: border-box;
 	height: 28dp;
 	padding: 0dp 2dp 0dp 8dp;
-	border: 1dp #c3cbd1;
+	border: 1dp #3b3499;
 	border-radius: 2dp;
-	background-color: #ffffff;
+	background-color: #05041a;
 }
 
 .copy-value
@@ -1415,18 +1406,18 @@ input.checkbox.switch:checked
 	text-overflow: ellipsis;
 	font-family: "Consolas";
 	font-size: 11dp;
-	color: #22292f;
+	color: #f4f1ff;
 }
 
 .copy-field.muted
 {
-	background-color: #f2f4f1;
-	border-color: #dde2e4;
+	background-color: #100e36;
+	border-color: #2c2770;
 }
 
 .copy-field.muted .copy-value
 {
-	color: #a3adb4;
+	color: #7a73bd;
 }
 
 /* Icon buttons: a 24dp hit area, a 14dp glyph (padding + content-box). */
@@ -1438,11 +1429,11 @@ input.checkbox.switch:checked
 	padding: 5dp;
 	margin-left: 2dp;
 	border-radius: 2dp;
-	image-color: #66727b;
+	image-color: #b3adea;
 }
 
-.icon-btn:hover  { background-color: #eef6f4; image-color: #1b5e55; }
-.icon-btn:active { background-color: #d3ebe5; }
+.icon-btn:hover  { background-color: #1f1a5c; image-color: #8cf0ff; }
+.icon-btn:active { background-color: #0b4d86; }
 
 .icon-btn.copy    { decorator: image(copy.tga contain) content-box; }
 .icon-btn.eye     { decorator: image(eye.tga contain) content-box; }
@@ -1454,20 +1445,20 @@ input.checkbox.switch:checked
 .icon-btn.done:hover
 {
 	decorator: image(check.tga contain) content-box;
-	image-color: #2b7a70;
+	image-color: #2ad4ff;
 }
 
 /* Regenerate asks for a second click within 3 s: it cuts off clients. */
 .icon-btn.armed,
 .icon-btn.armed:hover
 {
-	background-color: #f6ebe7;
-	image-color: #b4402f;
+	background-color: #45101a;
+	image-color: #ff6a4d;
 }
 
 .copy-field.muted .icon-btn
 {
-	image-color: #b6c0c7;
+	image-color: #5b549c;
 }
 
 #mcp_token_row
@@ -1494,7 +1485,7 @@ input.checkbox.switch:checked
 	font-family: "Segoe UI";
 	font-size: 12dp;
 	font-weight: bold;
-	color: #b4402f;
+	color: #ff6a4d;
 }
 
 
@@ -1506,20 +1497,20 @@ input.checkbox.switch:checked
 	margin-top: 12dp;
 	padding-top: 1dp; /* optical: Consolas sits high */
 	line-height: 28dp;
-	border: 1dp #2b7a70;
+	border: 1dp #2ad4ff;
 	border-bottom-width: 3dp;
 	border-radius: 3dp;
-	background-color: #d3ebe5;
+	background-color: #0b4d86;
 	font-family: "Consolas";
 	font-size: 11dp;
 	font-weight: bold;
 	letter-spacing: 1dp;
 	text-transform: uppercase;
-	color: #1b5e55;
+	color: #8cf0ff;
 }
 
-#mcp_copy_config:hover  { background-color: #c2e3db; }
-#mcp_copy_config:active { background-color: #aed8ce; height: 30dp; margin-top: 14dp; border-bottom-width: 1dp; }
+#mcp_copy_config:hover  { background-color: #1063a8; }
+#mcp_copy_config:active { background-color: #083a66; height: 30dp; margin-top: 14dp; border-bottom-width: 1dp; }
 
 #mcp_copy_config.disabled,
 #mcp_copy_config.disabled:hover,
@@ -1527,10 +1518,10 @@ input.checkbox.switch:checked
 {
 	height: 32dp;
 	margin-top: 12dp;
-	border-color: #dde2e4;
+	border-color: #2c2770;
 	border-bottom-width: 3dp;
-	background-color: #f2f4f1;
-	color: #b6c0c7;
+	background-color: #100e36;
+	color: #5b549c;
 }
 
 .mcp-note
@@ -1563,19 +1554,19 @@ input.checkbox.switch:checked
 	margin-left: 8dp;
 	padding: 1dp 10dp 0dp 10dp; /* optical: Consolas sits high */
 	line-height: 20dp;
-	border: 1dp #3a434b;
+	border: 1dp #5a52c8;
 	border-radius: 2dp;
-	background-color: #fdfdfb;
+	background-color: #151243;
 	font-family: "Consolas";
 	font-size: 10dp;
 	font-weight: bold;
 	letter-spacing: 1dp;
 	text-transform: uppercase;
-	color: #4c565f;
+	color: #c9c4f0;
 }
 
-#clear_logs:hover  { background-color: #f1ede6; border-color: #a8432f; color: #9a3523; }
-#clear_logs:active { background-color: #e9e2d9; }
+#clear_logs:hover  { background-color: #3a1030; border-color: #ff6a4d; color: #ff8066; }
+#clear_logs:active { background-color: #2a0b22; }
 
 #logs
 {
@@ -1583,31 +1574,31 @@ input.checkbox.switch:checked
 	min-height: 0dp;
 	overflow-y: auto;
 	padding: 3dp 0dp;
-	border: 1dp #3a434b;
+	border: 1dp #5a52c8;
 	border-radius: 2dp;
-	background-color: #fdfdfb;
+	background-color: #151243;
 	font-family: "Consolas";
 	font-size: 11dp;
 	line-height: 15dp;
-	color: #2f363c;
+	color: #dcd8ff;
 }
 
 .log-line
 {
 	padding: 2dp 8dp;
-	border-bottom: 1dp #e7eaeb;
+	border-bottom: 1dp #262063;
 	white-space: pre-wrap;
 	word-break: break-word;
 }
 
 .log-line:nth-child(even)
 {
-	background-color: #f3f5f2;
+	background-color: #121038;
 }
 
 .log-line:hover
 {
-	background-color: #eef6f4;
+	background-color: #1f1a5c;
 }
 
 /* ---------------------------------------------------------- history page */
@@ -1645,15 +1636,15 @@ input.checkbox.switch:checked
 	border-radius: 2dp;
 	font-family: "Segoe UI";
 	font-size: 15dp;
-	color: #76828b;
+	color: #9a93d6;
 }
 
 #history_search_clear.shown,
 #contact_search_clear.shown  { display: block; }
 #history_search_clear:hover,
-#contact_search_clear:hover  { background-color: #eceee9; color: #22292f; }
+#contact_search_clear:hover  { background-color: #1a1650; color: #f4f1ff; }
 #history_search_clear:active,
-#contact_search_clear:active { background-color: #d5dbdf; }
+#contact_search_clear:active { background-color: #241f66; }
 
 .sec-count
 {
@@ -1665,7 +1656,7 @@ input.checkbox.switch:checked
 	font-weight: bold;
 	letter-spacing: 1dp;
 	white-space: nowrap;
-	color: #76828b;
+	color: #9a93d6;
 }
 
 #history_list,
@@ -1675,9 +1666,9 @@ input.checkbox.switch:checked
 {
 	flex: 1;
 	min-height: 0dp;
-	border: 1dp #3a434b;
+	border: 1dp #5a52c8;
 	border-radius: 2dp;
-	background-color: #fdfdfb;
+	background-color: #151243;
 }
 
 #history_list,
@@ -1702,7 +1693,7 @@ input.checkbox.switch:checked
 	font-size: 11dp;
 	font-weight: bold;
 	letter-spacing: 1dp;
-	color: #98a2a9;
+	color: #8a83c8;
 }
 
 /* One call: arrow | name over number | time over duration or result. */
@@ -1720,20 +1711,20 @@ input.checkbox.switch:checked
 	flex-shrink: 0;
 	height: 42dp;
 	padding: 0dp 10dp 0dp 7dp;
-	border-left: 3dp #fdfdfb00;
-	border-bottom: 1dp #e7eaeb;
+	border-left: 3dp #15124300;
+	border-bottom: 1dp #262063;
 }
 
 .hist-row:hover
 {
-	background-color: #eef6f4;
+	background-color: #1f1a5c;
 }
 
 .hist-row.selected,
 .hist-row.selected:hover
 {
-	border-left-color: #2b7a70;
-	background-color: #e3f1ed;
+	border-left-color: #2ad4ff;
+	background-color: #12345f;
 }
 
 .hist-icon
@@ -1743,19 +1734,19 @@ input.checkbox.switch:checked
 	height: 14dp;
 	margin-right: 10dp;
 	decorator: image(arrow_out.tga);
-	image-color: #46658a;
+	image-color: #ffa52e;
 }
 
 .hist-row.in .hist-icon
 {
 	decorator: image(arrow_in.tga);
-	image-color: #3c9a6a;
+	image-color: #34e03a;
 }
 
 .hist-row.missed .hist-icon
 {
 	decorator: image(arrow_in.tga);
-	image-color: #b4402f;
+	image-color: #ff6a4d;
 }
 
 .hist-main
@@ -1773,12 +1764,12 @@ input.checkbox.switch:checked
 	text-overflow: ellipsis;
 	font-family: "Segoe UI";
 	font-size: 13dp;
-	color: #22292f;
+	color: #f4f1ff;
 }
 
 .hist-row.missed .hist-name
 {
-	color: #b4402f;
+	color: #ff6a4d;
 }
 
 .hist-number,
@@ -1792,7 +1783,7 @@ input.checkbox.switch:checked
 	text-overflow: ellipsis;
 	font-family: "Consolas";
 	font-size: 11dp;
-	color: #76828b;
+	color: #9a93d6;
 }
 
 .hist-meta
@@ -1807,7 +1798,7 @@ input.checkbox.switch:checked
 {
 	height: 19dp;
 	line-height: 19dp;
-	color: #4c565f;
+	color: #c9c4f0;
 }
 
 .hist-result
@@ -1818,9 +1809,9 @@ input.checkbox.switch:checked
 	text-transform: uppercase;
 }
 
-.hist-result.answered { color: #1b5e55; text-transform: none; font-size: 11dp; font-weight: normal; }
+.hist-result.answered { color: #8cf0ff; text-transform: none; font-size: 11dp; font-weight: normal; }
 .hist-result.missed,
-.hist-result.failed   { color: #b4402f; }
+.hist-result.failed   { color: #ff6a4d; }
 
 .history-hint
 {
@@ -1830,7 +1821,7 @@ input.checkbox.switch:checked
 	white-space: nowrap;
 	font-family: "Segoe UI";
 	font-size: 11dp;
-	color: #98a2a9;
+	color: #8a83c8;
 }
 
 /* Right-click menus: popups placed at the cursor by bridge.cpp (left/top). */
@@ -1844,9 +1835,9 @@ input.checkbox.switch:checked
 	width: 188dp;
 	box-sizing: border-box;
 	padding: 0dp 0dp 3dp 0dp;
-	border: 1dp #3a434b;
-	background-color: #fdfdfb;
-	box-shadow: #3a434b40 3dp 3dp 0dp;
+	border: 1dp #5a52c8;
+	background-color: #151243;
+	box-shadow: #000000a0 3dp 3dp 0dp;
 	z-index: 50;
 }
 
@@ -1857,8 +1848,8 @@ input.checkbox.switch:checked
 	line-height: 23dp;
 	margin-bottom: 3dp;
 	padding: 1dp 10dp 0dp 12dp; /* optical: Consolas sits high */
-	border-bottom: 1dp #c9d0d5;
-	background-color: #eceee9;
+	border-bottom: 1dp #3b3499;
+	background-color: #1a1650;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -1866,7 +1857,7 @@ input.checkbox.switch:checked
 	font-size: 11dp;
 	font-weight: bold;
 	letter-spacing: 0.5dp;
-	color: #4c565f;
+	color: #c9c4f0;
 }
 
 .menu-item
@@ -1875,22 +1866,22 @@ input.checkbox.switch:checked
 	height: 26dp;
 	line-height: 26dp;
 	padding: 0dp 10dp 2dp 9dp; /* optical: Segoe UI sits low; 28dp in all */
-	border-left: 3dp #fdfdfb00;
+	border-left: 3dp #15124300;
 	white-space: nowrap;
 	font-family: "Segoe UI";
 	font-size: 13dp;
-	color: #22292f;
+	color: #f4f1ff;
 }
 
 .menu-item:hover
 {
-	border-left-color: #2b7a70;
-	background-color: #eef6f4;
+	border-left-color: #2ad4ff;
+	background-color: #1f1a5c;
 }
 
 .menu-item:active
 {
-	background-color: #d3ebe5;
+	background-color: #0b4d86;
 }
 
 /* Not available yet (contacts are step 7). */
@@ -1898,9 +1889,9 @@ input.checkbox.switch:checked
 .menu-item.disabled:hover,
 .menu-item.disabled:active
 {
-	border-left-color: #fdfdfb00;
-	background-color: #fdfdfb00;
-	color: #a3adb4;
+	border-left-color: #15124300;
+	background-color: #15124300;
+	color: #7a73bd;
 }
 
 .menu-sep
@@ -1908,26 +1899,26 @@ input.checkbox.switch:checked
 	flex-shrink: 0;
 	height: 1dp;
 	margin: 3dp 0dp;
-	background-color: #dde2e4;
+	background-color: #2c2770;
 }
 
 .menu-item.danger
 {
-	color: #9a3523;
+	color: #ff8066;
 }
 
 .menu-item.danger:hover
 {
-	border-left-color: #b4402f;
-	background-color: #f6ebe7;
+	border-left-color: #ff6a4d;
+	background-color: #45101a;
 }
 
 /* "Clear history" asks for a second click before it clears. */
 .menu-item.danger.armed,
 .menu-item.danger.armed:hover
 {
-	border-left-color: #7f2a1c;
-	background-color: #b8432f;
+	border-left-color: #ff8a5c;
+	background-color: #c81c16;
 	color: #ffffff;
 	font-weight: bold;
 }
@@ -1956,20 +1947,20 @@ input.checkbox.switch:checked
 	height: 28dp;
 	padding: 1dp 12dp 0dp 12dp; /* optical: Consolas sits high */
 	line-height: 24dp;
-	border: 1dp #2b7a70;
+	border: 1dp #2ad4ff;
 	border-bottom-width: 3dp;
 	border-radius: 3dp;
-	background-color: #d3ebe5;
+	background-color: #0b4d86;
 	font-family: "Consolas";
 	font-size: 11dp;
 	font-weight: bold;
 	letter-spacing: 1dp;
 	text-transform: uppercase;
-	color: #1b5e55;
+	color: #8cf0ff;
 }
 
-#contact_new:hover  { background-color: #c2e3db; }
-#contact_new:active { background-color: #aed8ce; height: 26dp; margin-top: 2dp; border-bottom-width: 1dp; }
+#contact_new:hover  { background-color: #1063a8; }
+#contact_new:active { background-color: #083a66; height: 26dp; margin-top: 2dp; border-bottom-width: 1dp; }
 
 /* One contact: initials | name over number | star when starred. */
 .contact-row
@@ -1980,20 +1971,20 @@ input.checkbox.switch:checked
 	flex-shrink: 0;
 	height: 42dp;
 	padding: 0dp 10dp 0dp 7dp;
-	border-left: 3dp #fdfdfb00;
-	border-bottom: 1dp #e7eaeb;
+	border-left: 3dp #15124300;
+	border-bottom: 1dp #262063;
 }
 
 .contact-row:hover
 {
-	background-color: #eef6f4;
+	background-color: #1f1a5c;
 }
 
 .contact-row.selected,
 .contact-row.selected:hover
 {
-	border-left-color: #2b7a70;
-	background-color: #e3f1ed;
+	border-left-color: #2ad4ff;
+	background-color: #12345f;
 }
 
 /* A 26 x 26 padding box inside a 1dp border. The 26dp line box starts
@@ -2007,35 +1998,35 @@ input.checkbox.switch:checked
 	height: 25dp;
 	padding-top: 1dp;
 	margin-right: 10dp;
-	border: 1dp #9fb2c8;
+	border: 1dp #ffa52e;
 	border-radius: 14dp;
-	background-color: #dfe7ec;
+	background-color: #3b1a7a;
 	text-align: center;
 	white-space: nowrap;
 	line-height: 26dp;
 	font-family: "Consolas";
 	font-size: 11dp;
 	font-weight: bold;
-	color: #46658a;
+	color: #ffa52e;
 }
 
 .contact-row.starred .avatar
 {
-	border-color: #d2b67a;
-	background-color: #f7eed9;
-	color: #9a6a12;
+	border-color: #ffc400;
+	background-color: #4a3200;
+	color: #ffe81f;
 }
 
 /* No letter in the name (digits only, empty): a person icon. */
 .avatar.noletter
 {
 	decorator: image(person.tga contain);
-	image-color: #46658a;
+	image-color: #ffa52e;
 }
 
 .contact-row.starred .avatar.noletter
 {
-	image-color: #9a6a12;
+	image-color: #ffe81f;
 }
 
 .contact-star
@@ -2046,7 +2037,7 @@ input.checkbox.switch:checked
 	height: 14dp;
 	margin-left: 8dp;
 	decorator: image(star.tga);
-	image-color: #d69a2c;
+	image-color: #ffc400;
 }
 
 .contact-row.starred .contact-star
@@ -2057,13 +2048,13 @@ input.checkbox.switch:checked
 /* History rows that match a contact show its name in this colour. */
 .hist-row.contact .hist-name
 {
-	color: #1b5e55;
+	color: #8cf0ff;
 	font-weight: bold;
 }
 
 .hist-row.contact.missed .hist-name
 {
-	color: #b4402f;
+	color: #ff6a4d;
 }
 
 /* ----------------------------------------------------------- contact card */
@@ -2082,7 +2073,7 @@ input.checkbox.switch:checked
 	height: 100%;
 	box-sizing: border-box;
 	padding: 0dp 22dp 40dp 20dp;
-	background-color: #22292f66;
+	background-color: #000000b0;
 	z-index: 60;
 }
 
@@ -2091,9 +2082,9 @@ input.checkbox.switch:checked
 	display: flex;
 	flex-direction: column;
 	flex-shrink: 0;
-	background-color: #f8f8f5;
-	border: 1dp #3a434b;
-	box-shadow: #22292f55 4dp 4dp 0dp;
+	background-color: #0d0b2b;
+	border: 1dp #5a52c8;
+	box-shadow: #000000a0 4dp 4dp 0dp;
 }
 
 /* Content height: the card is as tall as its three fields. */
@@ -2108,20 +2099,20 @@ input.checkbox.switch:checked
 	flex: 0 0 18dp;
 	width: 18dp;
 	height: 18dp;
-	border: 1dp #3a434b;
+	border: 1dp #5a52c8;
 	border-radius: 2dp;
-	background-color: #ffffff;
+	background-color: #05041a;
 }
 
 .field-row input.checkbox:hover
 {
-	border-color: #2b7a70;
+	border-color: #2ad4ff;
 }
 
 .field-row input.checkbox:checked
 {
-	border-color: #2b7a70;
-	background-color: #2b7a70;
+	border-color: #2ad4ff;
+	background-color: #2ad4ff;
 	decorator: image(check.tga);
 	image-color: #ffffff;
 }
@@ -2134,7 +2125,7 @@ input.checkbox.switch:checked
 	white-space: nowrap;
 	font-family: "Segoe UI";
 	font-size: 12dp;
-	color: #76828b;
+	color: #9a93d6;
 }
 
 /* Under the fields, above the buttons; empty (and so invisible) when fine. */
@@ -2147,7 +2138,7 @@ input.checkbox.switch:checked
 	font-family: "Segoe UI";
 	font-size: 12dp;
 	font-weight: bold;
-	color: #b4402f;
+	color: #ff6a4d;
 }
 
 .card-actions
@@ -2157,8 +2148,8 @@ input.checkbox.switch:checked
 	flex-shrink: 0;
 	gap: 8dp;
 	padding: 10dp 12dp 12dp 12dp;
-	border-top: 1dp #c9d0d5;
-	background-color: #eceee9;
+	border-top: 1dp #3b3499;
+	background-color: #1a1650;
 }
 
 #card_cancel,
@@ -2170,7 +2161,7 @@ input.checkbox.switch:checked
 	height: 34dp;
 	padding-top: 1dp; /* optical: Consolas sits high */
 	line-height: 30dp;
-	border: 1dp #3a434b;
+	border: 1dp #5a52c8;
 	border-bottom-width: 3dp;
 	border-radius: 3dp;
 	font-family: "Consolas";
@@ -2180,11 +2171,11 @@ input.checkbox.switch:checked
 	text-transform: uppercase;
 }
 
-#card_cancel, #acard_cancel             { background-color: #fdfdfb; color: #4c565f; }
-#card_cancel:hover, #acard_cancel:hover { background-color: #f1f2ee; }
-#card_ok, #acard_ok                     { background-color: #d3ebe5; border-color: #2b7a70; color: #1b5e55; }
-#card_ok:hover, #acard_ok:hover         { background-color: #c2e3db; }
-#card_ok:active, #acard_ok:active       { background-color: #aed8ce; }
+#card_cancel, #acard_cancel             { background-color: #151243; color: #c9c4f0; }
+#card_cancel:hover, #acard_cancel:hover { background-color: #221d68; }
+#card_ok, #acard_ok                     { background-color: #0b4d86; border-color: #2ad4ff; color: #8cf0ff; }
+#card_ok:hover, #acard_ok:hover         { background-color: #1063a8; }
+#card_ok:active, #acard_ok:active       { background-color: #083a66; }
 
 #card_cancel:active,
 #card_ok:active,
@@ -2207,12 +2198,12 @@ input.checkbox.switch:checked
 	height: 24dp;
 	padding-top: 2dp; /* optical: Consolas sits high (the dot moves with it) */
 	box-sizing: border-box;
-	border-top: 1dp #3a434b;
-	background-color: #eceee9;
+	border-top: 1dp #5a52c8;
+	background-color: #1a1650;
 	font-family: "Consolas";
 	font-size: 11dp;
 	line-height: 14dp;
-	color: #4c565f;
+	color: #c9c4f0;
 }
 
 .sb-state
@@ -2233,21 +2224,21 @@ input.checkbox.switch:checked
 	width: 8dp;
 	height: 8dp;
 	margin-right: 7dp;
-	border: 1px #a7b0b6;
+	border: 1px #8a83c8;
 	border-radius: 4dp;
-	background-color: #a7b0b600;
+	background-color: #8a83c800;
 }
 
-#status_dot.online      { background-color: #3c9a6a; border-color: #2c7a52; }
-#status_dot.registering { background-color: #d69a2c; border-color: #a8741c; }
-#status_dot.offline     { background-color: #c4523f; border-color: #993b2c; }
-#status_dot.none        { background-color: #a7b0b600; border-color: #98a2a9; }
+#status_dot.online      { background-color: #34e03a; border-color: #8dff6a; }
+#status_dot.registering { background-color: #ffc400; border-color: #ffc400; }
+#status_dot.offline     { background-color: #ff3b2a; border-color: #ffb09a; }
+#status_dot.none        { background-color: #8a83c800; border-color: #8a83c8; }
 
 #status_text
 {
 	white-space: nowrap;
 	font-weight: bold;
-	color: #22292f;
+	color: #f4f1ff;
 }
 
 #status_detail
@@ -2255,20 +2246,180 @@ input.checkbox.switch:checked
 	flex: 1;
 	min-width: 0dp;
 	padding: 0dp 10dp;
-	border-left: 1dp #c3cbd1;
+	border-left: 1dp #3b3499;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	color: #5c6770;
+	color: #c9c4f0;
 }
 
 .sb-brand
 {
 	flex-shrink: 0;
 	padding: 0dp 10dp;
-	border-left: 1dp #c3cbd1;
+	border-left: 1dp #3b3499;
 	font-weight: bold;
 	letter-spacing: 1dp;
 	text-transform: uppercase;
-	color: #98a2a9;
+	color: #8a83c8;
 }
+
+/* -------------------------------------------------------- retro surfaces */
+
+/* Bevels: a light top/left and a dark bottom/right edge, swapped while
+   pressed. Only colours and fills: no size changes here. */
+
+.sec-label, .sec.out .sec-label, .sec.in .sec-label, .field-label { color: #ffe81f; }
+.sec-rule, .sec.out .sec-rule, .sec.in .sec-rule
+{
+	decorator: repeating-linear-gradient(to right, #ff3b2a 0dp, #ff3b2a 1dp, #ff3b2a00 1dp, #ff3b2a00 3dp);
+}
+#tabbar button { decorator: linear-gradient(to bottom, #3a349c, #1a1650); }
+#tabbar button:hover { decorator: linear-gradient(to bottom, #4f48c8, #241f66); color: #ffe81f; }
+#tabbar button.active, #tabbar button.active:hover { decorator: none; color: #ffe81f; }
+#statusbar { decorator: linear-gradient(to bottom, #2a2478, #0d0b2b); }
+.page, .card { decorator: image(stars_dim.tga repeat); }
+.sb-brand { color: #ffa52e; }
+.chev { image-color: #ffe81f; }
+#number_input { color: #ffe81f; }
+#number_input:placeholder-shown { color: #7a73bd; }
+#call_btn, #accept_btn { letter-spacing: 2dp; }
+
+.dial-row button
+{
+	decorator: linear-gradient(to bottom, #3a44d8, #15176e);
+	border-color: #8f9bff #2622a8 #2622a8 #8f9bff;
+}
+.dial-row button:hover
+{
+	decorator: linear-gradient(to bottom, #8f9bff, #3a44d8);
+	border-color: #8f9bff #2622a8 #2622a8 #8f9bff;
+}
+.dial-row button:active
+{
+	decorator: linear-gradient(to bottom, #15176e, #3a44d8);
+	border-color: #2622a8 #8f9bff #8f9bff #2622a8;
+}
+.digit { color: #ffe81f; }
+.dial-row button:active .digit { color: #ffffff; }
+.dial-row button:active .letters { color: #8cf0ff; }
+.fn-row button
+{
+	decorator: linear-gradient(to bottom, #8a2be2, #3f0f7a);
+	border-color: #d08cff #5c1a9c #5c1a9c #d08cff;
+}
+.fn-row button:hover
+{
+	decorator: linear-gradient(to bottom, #a94bff, #8a2be2);
+	border-color: #d08cff #5c1a9c #5c1a9c #d08cff;
+}
+.fn-row button:active
+{
+	decorator: linear-gradient(to bottom, #3f0f7a, #8a2be2);
+	border-color: #5c1a9c #d08cff #d08cff #5c1a9c;
+}
+.fn-row .digit { color: #ffffff; }
+.fn-row .letters { color: #ffe81f; }
+#call_btn, #accept_btn
+{
+	decorator: linear-gradient(to bottom, #4ee03a, #0c6e14);
+	border-color: #c4ffa8 #0a8a18 #0a8a18 #c4ffa8; color: #ffffff;
+}
+#call_btn:hover, #accept_btn:hover
+{
+	decorator: linear-gradient(to bottom, #74f75c, #4ee03a);
+	border-color: #c4ffa8 #0a8a18 #0a8a18 #c4ffa8; color: #ffffff;
+}
+#call_btn:active, #accept_btn:active
+{
+	decorator: linear-gradient(to bottom, #0c6e14, #4ee03a);
+	border-color: #0a8a18 #c4ffa8 #c4ffa8 #0a8a18; color: #ffffff;
+}
+#hangup_btn, #reject_btn, #tog_rec.on
+{
+	decorator: linear-gradient(to bottom, #ff4a2e, #8c0d0a);
+	border-color: #ffb48c #7a0f0c #7a0f0c #ffb48c; color: #ffffff;
+}
+#hangup_btn:hover, #reject_btn:hover, #tog_rec.on:hover
+{
+	decorator: linear-gradient(to bottom, #ff6e4c, #ff4a2e);
+	border-color: #ffb48c #7a0f0c #7a0f0c #ffb48c; color: #ffffff;
+}
+#hangup_btn:active, #reject_btn:active, #tog_rec.on:active
+{
+	decorator: linear-gradient(to bottom, #8c0d0a, #ff4a2e);
+	border-color: #7a0f0c #ffb48c #ffb48c #7a0f0c; color: #ffffff;
+}
+#mute_btn, .small-btn, #clear_logs, #card_cancel, #acard_cancel, #transport_udp, #transport_tcp, .toggles button
+{
+	decorator: linear-gradient(to bottom, #3a349c, #1a1650);
+	border-color: #8f88ff #2a2478 #2a2478 #8f88ff; color: #f4f1ff;
+}
+#mute_btn:hover, .small-btn:hover, #clear_logs:hover, #card_cancel:hover, #acard_cancel:hover, #transport_udp:hover, #transport_tcp:hover, .toggles button:hover
+{
+	decorator: linear-gradient(to bottom, #8f88ff, #3a349c);
+	border-color: #8f88ff #2a2478 #2a2478 #8f88ff; color: #f4f1ff;
+}
+#mute_btn:active, .small-btn:active, #clear_logs:active, #card_cancel:active, #acard_cancel:active, #transport_udp:active, #transport_tcp:active, .toggles button:active
+{
+	decorator: linear-gradient(to bottom, #1a1650, #3a349c);
+	border-color: #2a2478 #8f88ff #8f88ff #2a2478; color: #f4f1ff;
+}
+#account_new, #contact_new, #mcp_copy_config, #card_ok, #acard_ok, #transport_udp.selected, #transport_tcp.selected, #tog_aa.on
+{
+	decorator: linear-gradient(to bottom, #1f9be8, #0a3f8c);
+	border-color: #a8ecff #0a5cb0 #0a5cb0 #a8ecff; color: #ffffff;
+}
+#account_new:hover, #contact_new:hover, #mcp_copy_config:hover, #card_ok:hover, #acard_ok:hover, #transport_udp.selected:hover, #transport_tcp.selected:hover, #tog_aa.on:hover
+{
+	decorator: linear-gradient(to bottom, #45b8ff, #1f9be8);
+	border-color: #a8ecff #0a5cb0 #0a5cb0 #a8ecff; color: #ffffff;
+}
+#account_new:active, #contact_new:active, #mcp_copy_config:active, #card_ok:active, #acard_ok:active, #transport_udp.selected:active, #transport_tcp.selected:active, #tog_aa.on:active
+{
+	decorator: linear-gradient(to bottom, #0a3f8c, #1f9be8);
+	border-color: #0a5cb0 #a8ecff #a8ecff #0a5cb0; color: #ffffff;
+}
+#mute_btn.on, #tog_dnd.on
+{
+	decorator: linear-gradient(to bottom, #ffb21f, #a85a00);
+	border-color: #ffe9a0 #5a2e00 #5a2e00 #ffe9a0; color: #1a0d00;
+}
+#mute_btn.on:hover, #tog_dnd.on:hover
+{
+	decorator: linear-gradient(to bottom, #ffc64f, #ffb21f);
+	border-color: #ffe9a0 #5a2e00 #5a2e00 #ffe9a0; color: #1a0d00;
+}
+#mute_btn.on:active, #tog_dnd.on:active
+{
+	decorator: linear-gradient(to bottom, #a85a00, #ffb21f);
+	border-color: #5a2e00 #ffe9a0 #ffe9a0 #5a2e00; color: #1a0d00;
+}
+.fn-row button.disabled, .fn-row button.disabled:hover, .fn-row button.disabled:active, .small-btn.disabled, .small-btn.disabled:hover, .small-btn.disabled:active, #mcp_copy_config.disabled, #mcp_copy_config.disabled:hover, #mcp_copy_config.disabled:active, .toggles button.disabled, .toggles button.disabled:hover, .toggles button.disabled:active
+{
+	decorator: none;
+	border-color: #2c2770;
+}
+.fn-row button.disabled .digit, .fn-row button.disabled .letters { color: #5b549c; }
+.small-btn.disabled, .small-btn.disabled:hover, #mcp_copy_config.disabled, #mcp_copy_config.disabled:hover,
+.toggles button.disabled, .toggles button.disabled:hover { color: #5b549c; }
+
+/* Small planets: the slider thumb and the contact avatars. */
+input.range sliderbar, input.range sliderbar:hover, input.range slidertrack:hover + sliderbar
+{
+	border-color: #7a3a00;
+	background-color: #ffa52e;
+	decorator: radial-gradient(circle at 35% 30%, #ffe9a0, #ff8a1f 60%, #b84a00);
+}
+.level-row.muted sliderbar, .level-row.unavailable sliderbar
+{
+	border-color: #3b3499;
+	background-color: #8a83c8;
+	decorator: none;
+}
+.avatar { border-color: #b08cff; color: #ffffff; decorator: radial-gradient(circle at 35% 30%, #b06cff, #5a1fb0 60%, #2a0a60); }
+.contact-row.starred .avatar { border-color: #ffc400; color: #ffffff; decorator: radial-gradient(circle at 35% 30%, #ffb84a, #d86a00 60%, #7a3400); }
+.avatar.noletter { decorator: image(person.tga contain), radial-gradient(circle at 35% 30%, #b06cff, #5a1fb0 60%, #2a0a60); image-color: #ffffff; }
+.contact-row.starred .avatar.noletter { decorator: image(person.tga contain), radial-gradient(circle at 35% 30%, #ffb84a, #d86a00 60%, #7a3400); image-color: #ffffff; }
+.acct-badge { border-color: #ffc400; background-color: #ffc400; color: #1a0d00; }
+.menu-title, .panel-title { color: #ffe81f; }

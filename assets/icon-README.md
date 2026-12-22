@@ -2,20 +2,19 @@
 
 ## Concept
 
-A white telephone handset (curved receiver with round ear and mouth discs)
-on a dark rounded square, with three cyan signal arcs above it for the
-SIP signalling / voice-wave side of the phone. Flat, two foreground
-colours, no gradients. At 16x16 the dark square, cyan arcs and white
-handset still read as one shape; at 256x256 the handset discs and arcs
-are distinct.
+A yellow telephone handset in front of a low-poly, flat-shaded planet with
+an orange ring, on a black starry rounded square: mid-90s space web page
+and early 3D console look, matching the window theme. The 16-32 px frames
+drop the stars and thicken the handset.
 
 ## Palette
 
 | Role | Colour |
 | --- | --- |
-| Background | `#0E3442` (dark teal) |
-| Handset | `#FFFFFF` (white) |
-| Signal arcs and disc centres | `#2EC5D6` (cyan) |
+| Background / frame | `#05041A` / `#5A52C8` |
+| Planet facets | shades of `#3C5AFF` and `#9628EB` |
+| Ring | `#FFC400`, `#FF5A1F` |
+| Handset | `#FFE81F`, disc centres `#FF3B2A` |
 
 ## Files
 
@@ -39,10 +38,6 @@ Then pack `icon.png` plus the same geometry rendered at 16, 24, 32, 48,
 64 and 128 px into `sosip.ico` as PNG-compressed frames (ICONDIR header
 plus one 16-byte ICONDIRENTRY per frame, 32 bpp, planes 1).
 
-Fallback actually used for the committed PNG/ICO: `cairosvg` was
-installed but failed to load the native `libcairo-2.dll` on this
-machine, so the raster was drawn with Python + Pillow from the same
-coordinates and colours as `icon.svg` (4x supersampling, downscaled with
-LANCZOS; handset stroke stamped as discs along its cubic curve; ICO
-packed by hand with `struct`). That renderer was kept as scratch tooling
-in `.dev/` and is not part of the shipped assets.
+The committed PNG and ICO were drawn with Python + Pillow from the same
+geometry as `icon.svg` (supersampled, downscaled with LANCZOS); that
+script is scratch tooling in `.dev/` and is not part of the assets.
