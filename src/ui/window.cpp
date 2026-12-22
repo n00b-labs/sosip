@@ -101,11 +101,19 @@ std::string exe_dir() {
     return result;
 }
 
+// The theme's own faces, next to the stylesheet; "Play" and "Russo One"
+// cover Latin and Cyrillic, the Windows fonts below fill in the rest.
 // RmlUi reads the family name (and weight/style) from the font file
 // itself: "Segoe UI" (regular, semibold, bold), "Arial" (regular, bold)
 // and "Consolas" (regular, bold) for monospace labels.
 bool load_fonts() {
     bool any = false;
+    for (const char *name : {"fonts/Play-Regular.ttf", "fonts/Play-Bold.ttf", "fonts/RussoOne-Regular.ttf"}) {
+        const bool ok = Rml::LoadFontFace(name);
+        if (!ok)
+            std::fprintf(stderr, "sosip: font %s failed to load\n", name);
+        any |= ok;
+    }
     char windows[MAX_PATH] = {};
     const UINT length = GetSystemWindowsDirectoryA(windows, MAX_PATH);
     if (length == 0 || length >= MAX_PATH)

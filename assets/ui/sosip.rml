@@ -4,6 +4,12 @@
 <link type="text/rcss" href="style.rcss"/>
 </head>
 <body>
+<div id="sky">
+  <div id="planet"></div>
+  <div id="twinkle1" class="twinkle"></div>
+  <div id="twinkle2" class="twinkle"></div>
+  <div id="comet"></div>
+</div>
 <div id="app">
   <div id="workspace">
     <div id="tabbar">
@@ -63,7 +69,6 @@
           <button id="call_btn">Call</button>
         </div>
         <div id="controls_active" class="controls" style="display:none">
-          <button id="mute_btn">Mute</button>
           <button id="hangup_btn">Hang up</button>
         </div>
         <div id="controls_incoming" class="controls" style="display:none">

@@ -17,6 +17,10 @@
  *   orange #ffa52e    amber #ffc400         green #34e03a
  *   red               #ff3b2a, text #ff6a4d, button #c81c16
  *
+ * Fonts (assets/ui/fonts, SIL OFL, Latin and Cyrillic): Russo One for
+ * captions, buttons and digits, Play for text; Consolas for logs, numbers
+ * and addresses.
+ *
  * The gradients and bevels are at the end of the file ("retro surfaces").
  *
  * RmlUi has no user-agent style sheet: every element is inline unless set
@@ -44,7 +48,7 @@ body
 	box-sizing: border-box;
 	background-color: #000000;
 	decorator: image(stars.tga repeat);
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 13dp;
 	font-weight: normal;
 	line-height: 1.3;
@@ -157,16 +161,16 @@ scrollbarhorizontal sliderbar
 	flex: 1 1 auto;
 	min-width: 0dp;
 	height: 24dp;
-	padding: 1dp 6dp 0dp 6dp; /* optical: Consolas sits high */
+	padding: 0dp 6dp 1dp 6dp;
 	line-height: 22dp;
 	border: 1dp #5a52c8;
 	border-radius: 3dp 3dp 0dp 0dp;
 	background-color: #241f66;
 	color: #b3adea;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 11dp;
-	font-weight: bold;
-	letter-spacing: 1dp;
+	font-weight: normal;
+	letter-spacing: 0.5dp;
 	text-transform: uppercase;
 }
 
@@ -223,10 +227,10 @@ scrollbarhorizontal sliderbar
 	margin-bottom: 2dp;
 	background-color: #1a1650;
 	text-align: center;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 11dp;
-	font-weight: bold;
-	letter-spacing: 2dp;
+	font-weight: normal;
+	letter-spacing: 1dp;
 	text-transform: uppercase;
 	color: #f4f1ff;
 }
@@ -268,14 +272,14 @@ scrollbarhorizontal sliderbar
 .sec-label
 {
 	position: relative;
-	top: 1.5dp; /* optical: Consolas caps sit high (measured: 1dp left it 1.5px high) */
+	top: 0.5dp;
 	display: block;
 	flex-shrink: 0;
 	margin-right: 8dp;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 11dp;
-	font-weight: bold;
-	letter-spacing: 1.5dp;
+	font-weight: normal;
+	letter-spacing: 0.75dp;
 	text-transform: uppercase;
 	white-space: nowrap;
 	color: #9a93d6;
@@ -305,20 +309,19 @@ scrollbarhorizontal sliderbar
 	margin-bottom: 7dp;
 }
 
-/* Optical centring (measured at 125%): Consolas capitals sit about 1dp
-   high in their line box, Segoe UI about 1dp low. Free Consolas text moves
-   down 1dp (relative: no layout change), Consolas in a fixed box gets 1dp
-   more padding on top, input text (Segoe UI) 1dp less. */
+/* Optical centring: Consolas capitals sit about 1dp high in their line box,
+   Play about 0.5dp low, Russo One nearly centred; small offsets below
+   correct that without moving any box. */
 .field-label
 {
 	position: relative;
-	top: 1dp;
+	top: 0.5dp;
 	flex: 0 0 84dp;
 	width: 84dp;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 11dp;
-	font-weight: bold;
-	letter-spacing: 0.5dp;
+	font-weight: normal;
+	letter-spacing: 0.25dp;
 	white-space: nowrap;
 	color: #c9c4f0;
 }
@@ -338,12 +341,12 @@ input.password
 {
 	box-sizing: border-box;
 	height: 28dp;
-	padding: 3dp 8dp 5dp 8dp; /* optical: Segoe UI sits low */
+	padding: 3dp 8dp 5dp 8dp; /* optical: Play sits low */
 	line-height: 18dp;
 	border: 1dp #5a52c8;
 	border-radius: 2dp;
 	background-color: #05041a;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 13dp;
 	color: #f4f1ff;
 	caret-color: #2ad4ff;
@@ -387,14 +390,14 @@ input selection
 	width: 100%;
 	height: 30dp;
 	padding: 0dp 30dp 0dp 10dp;
-	line-height: 27dp; /* optical: Segoe UI sits low */
+	line-height: 27dp; /* optical: Play sits low */
 	border: 1dp #5a52c8;
 	border-radius: 2dp;
 	background-color: #05041a;
 	text-align: left;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 13dp;
 	color: #f4f1ff;
 }
@@ -462,12 +465,12 @@ input selection
 	flex-shrink: 0;
 	height: 26dp;
 	line-height: 26dp;
-	padding: 0dp 10dp 2dp 9dp; /* optical: Segoe UI sits low; 28dp in all */
+	padding: 0dp 10dp 2dp 9dp; /* optical: Play sits low; 28dp in all */
 	border-left: 3dp #15124300;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 13dp;
 	color: #f4f1ff;
 }
@@ -517,13 +520,13 @@ input selection
 {
 	width: 100%;
 	height: 38dp;
-	padding: 7dp 12dp 5dp 12dp; /* optical: Consolas sits high */
+	padding: 6dp 12dp 6dp 12dp;
 	line-height: 26dp;
 	border-width: 0dp;
 	border-radius: 0dp;
 	background-color: #05041a;
 	text-align: center;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 22dp;
 	color: #f4f1ff;
 }
@@ -544,17 +547,17 @@ input selection
 {
 	height: 20dp;
 	line-height: 19dp;
-	padding: 2dp 10dp 0dp 10dp; /* optical: Consolas sits high */
+	padding: 1dp 10dp 1dp 10dp;
 	border-top: 1dp #2c2770;
 	background-color: #100e36;
 	text-align: center;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 11dp;
-	font-weight: bold;
-	letter-spacing: 0.5dp;
+	font-weight: normal;
+	letter-spacing: 0.25dp;
 	color: #9a93d6;
 }
 
@@ -618,7 +621,7 @@ input selection
 	display: block;
 	height: 22dp;
 	line-height: 22dp;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 20dp;
 	color: #f4f1ff;
 }
@@ -628,10 +631,10 @@ input selection
 	display: block;
 	height: 11dp;
 	line-height: 11dp;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 9dp;
-	font-weight: bold;
-	letter-spacing: 1.5dp;
+	font-weight: normal;
+	letter-spacing: 0.75dp;
 	color: #35d6f0;
 }
 
@@ -686,16 +689,16 @@ input selection
 {
 	flex: 1;
 	height: 42dp;
-	padding-top: 1dp; /* optical: Consolas sits high */
+	padding-top: 0dp;
 	line-height: 38dp;
 	border: 1dp #5a52c8;
 	border-bottom-width: 3dp;
 	border-radius: 4dp;
 	background-color: #151243;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 14dp;
-	font-weight: bold;
-	letter-spacing: 2dp;
+	font-weight: normal;
+	letter-spacing: 1dp;
 	text-transform: uppercase;
 	color: #f4f1ff;
 }
@@ -746,29 +749,6 @@ input selection
 #reject_btn:active
 {
 	background-color: #9c1410;
-}
-
-#mute_btn:hover
-{
-	background-color: #1a1650;
-}
-
-#mute_btn:active
-{
-	background-color: #241f66;
-}
-
-/* Muted: amber, so the state is visible at a glance. */
-#mute_btn.on
-{
-	background-color: #6b4a00;
-	border-color: #ffc400;
-	color: #ffe81f;
-}
-
-#mute_btn.on:hover
-{
-	background-color: #855d00;
 }
 
 /* Speaker / microphone level: icon (mute toggle) | slider | percent.
@@ -913,9 +893,9 @@ input.range sliderarrowinc
 	width: 34dp;
 	margin-left: 10dp;
 	text-align: right;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 11dp;
-	font-weight: bold;
+	font-weight: normal;
 	color: #c9c4f0;
 }
 
@@ -934,15 +914,15 @@ input.range sliderarrowinc
 {
 	flex: 1;
 	height: 24dp;
-	padding-top: 1dp; /* optical: Consolas sits high */
+	padding-top: 0dp;
 	line-height: 22dp;
 	border: 1dp #5a52c8;
 	border-radius: 3dp;
 	background-color: #151243;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 10dp;
-	font-weight: bold;
-	letter-spacing: 1.5dp;
+	font-weight: normal;
+	letter-spacing: 0.75dp;
 	color: #b3adea;
 }
 
@@ -1001,15 +981,15 @@ input.range sliderarrowinc
 {
 	flex: 1;
 	height: 28dp;
-	padding-top: 1dp; /* optical: Consolas sits high */
+	padding-top: 0dp;
 	line-height: 26dp;
 	border: 1dp #5a52c8;
 	border-radius: 2dp;
 	background-color: #151243;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 11dp;
-	font-weight: bold;
-	letter-spacing: 1.5dp;
+	font-weight: normal;
+	letter-spacing: 0.75dp;
 	color: #b3adea;
 }
 
@@ -1040,7 +1020,7 @@ input.range sliderarrowinc
 {
 	margin-top: 8dp;
 	white-space: pre-line;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 12dp;
 	font-weight: bold;
 	color: #ff6a4d;
@@ -1081,10 +1061,10 @@ input.range sliderarrowinc
 	display: none;
 	padding: 14dp 10dp;
 	text-align: center;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 11dp;
-	font-weight: bold;
-	letter-spacing: 1dp;
+	font-weight: normal;
+	letter-spacing: 0.5dp;
 	color: #8a83c8;
 }
 
@@ -1138,10 +1118,10 @@ input.range sliderarrowinc
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 10dp;
-	font-weight: bold;
-	letter-spacing: 0.5dp;
+	font-weight: normal;
+	letter-spacing: 0.25dp;
 	color: #9a93d6;
 }
 
@@ -1153,16 +1133,16 @@ input.range sliderarrowinc
 {
 	flex-shrink: 0;
 	margin-left: 8dp;
-	padding: 1dp 6dp 0dp 6dp; /* optical: Consolas sits high */
+	padding: 0dp 6dp 1dp 6dp;
 	height: 15dp;
 	line-height: 15dp;
 	border: 1dp #2ad4ff;
 	border-radius: 2dp;
 	background-color: #2ad4ff;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 9dp;
-	font-weight: bold;
-	letter-spacing: 1dp;
+	font-weight: normal;
+	letter-spacing: 0.5dp;
 	color: #ffffff;
 }
 
@@ -1170,7 +1150,7 @@ input.range sliderarrowinc
 {
 	margin-top: 6dp;
 	text-align: center;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 11dp;
 	color: #8a83c8;
 }
@@ -1179,7 +1159,7 @@ input.range sliderarrowinc
 {
 	display: none;
 	margin-bottom: 8dp;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 12dp;
 	color: #ffe81f;
 }
@@ -1198,15 +1178,15 @@ input.range sliderarrowinc
 	flex-shrink: 0;
 	height: 28dp;
 	margin-left: 6dp;
-	padding: 1dp 7dp 0dp 7dp; /* optical: Consolas sits high */
+	padding: 0dp 7dp 1dp 7dp;
 	line-height: 26dp;
 	border: 1dp #5a52c8;
 	border-radius: 2dp;
 	background-color: #151243;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 10dp;
-	font-weight: bold;
-	letter-spacing: 0.5dp;
+	font-weight: normal;
+	letter-spacing: 0.25dp;
 	text-transform: uppercase;
 	color: #c9c4f0;
 }
@@ -1256,7 +1236,7 @@ input.range sliderarrowinc
 .set-text
 {
 	position: relative;
-	top: -1dp; /* optical: Segoe UI sits low (measured +1..1.6 px at 125%) */
+	top: -1dp; /* optical: Play sits low (measured +1..1.6 px at 125%) */
 	display: block;
 	flex: 1;
 	min-width: 0dp;
@@ -1269,7 +1249,7 @@ input.range sliderarrowinc
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 13dp;
 	line-height: 17dp;
 	color: #f4f1ff;
@@ -1282,7 +1262,7 @@ input.range sliderarrowinc
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 11dp;
 	line-height: 14dp;
 	color: #9a93d6;
@@ -1340,7 +1320,7 @@ input.range sliderarrowinc
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 13dp;
 	line-height: 17dp;
 	color: #f4f1ff;
@@ -1482,7 +1462,7 @@ input.checkbox.switch:checked
 #mcp_error
 {
 	margin-bottom: 6dp;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 12dp;
 	font-weight: bold;
 	color: #ff6a4d;
@@ -1495,16 +1475,16 @@ input.checkbox.switch:checked
 	width: 100%;
 	height: 32dp;
 	margin-top: 12dp;
-	padding-top: 1dp; /* optical: Consolas sits high */
+	padding-top: 0dp;
 	line-height: 28dp;
 	border: 1dp #2ad4ff;
 	border-bottom-width: 3dp;
 	border-radius: 3dp;
 	background-color: #0b4d86;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 11dp;
-	font-weight: bold;
-	letter-spacing: 1dp;
+	font-weight: normal;
+	letter-spacing: 0.5dp;
 	text-transform: uppercase;
 	color: #8cf0ff;
 }
@@ -1552,15 +1532,15 @@ input.checkbox.switch:checked
 	flex-shrink: 0;
 	height: 22dp;
 	margin-left: 8dp;
-	padding: 1dp 10dp 0dp 10dp; /* optical: Consolas sits high */
+	padding: 0dp 10dp 1dp 10dp;
 	line-height: 20dp;
 	border: 1dp #5a52c8;
 	border-radius: 2dp;
 	background-color: #151243;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 10dp;
-	font-weight: bold;
-	letter-spacing: 1dp;
+	font-weight: normal;
+	letter-spacing: 0.5dp;
 	text-transform: uppercase;
 	color: #c9c4f0;
 }
@@ -1634,7 +1614,7 @@ input.checkbox.switch:checked
 	height: 20dp;
 	line-height: 18dp;
 	border-radius: 2dp;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 15dp;
 	color: #9a93d6;
 }
@@ -1651,10 +1631,10 @@ input.checkbox.switch:checked
 	display: block;
 	flex-shrink: 0;
 	margin-left: 8dp;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 11dp;
-	font-weight: bold;
-	letter-spacing: 1dp;
+	font-weight: normal;
+	letter-spacing: 0.5dp;
 	white-space: nowrap;
 	color: #9a93d6;
 }
@@ -1689,10 +1669,10 @@ input.checkbox.switch:checked
 	display: none; /* class "shown" replaces the list when nothing matches */
 	padding-top: 48dp;
 	text-align: center;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 11dp;
-	font-weight: bold;
-	letter-spacing: 1dp;
+	font-weight: normal;
+	letter-spacing: 0.5dp;
 	color: #8a83c8;
 }
 
@@ -1762,7 +1742,7 @@ input.checkbox.switch:checked
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 13dp;
 	color: #f4f1ff;
 }
@@ -1819,7 +1799,7 @@ input.checkbox.switch:checked
 	margin-top: 8dp;
 	text-align: center;
 	white-space: nowrap;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 11dp;
 	color: #8a83c8;
 }
@@ -1847,16 +1827,16 @@ input.checkbox.switch:checked
 	height: 23dp;
 	line-height: 23dp;
 	margin-bottom: 3dp;
-	padding: 1dp 10dp 0dp 12dp; /* optical: Consolas sits high */
+	padding: 0dp 10dp 1dp 12dp;
 	border-bottom: 1dp #3b3499;
 	background-color: #1a1650;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 11dp;
-	font-weight: bold;
-	letter-spacing: 0.5dp;
+	font-weight: normal;
+	letter-spacing: 0.25dp;
 	color: #c9c4f0;
 }
 
@@ -1865,10 +1845,10 @@ input.checkbox.switch:checked
 	flex-shrink: 0;
 	height: 26dp;
 	line-height: 26dp;
-	padding: 0dp 10dp 2dp 9dp; /* optical: Segoe UI sits low; 28dp in all */
+	padding: 0dp 10dp 2dp 9dp; /* optical: Play sits low; 28dp in all */
 	border-left: 3dp #15124300;
 	white-space: nowrap;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 13dp;
 	color: #f4f1ff;
 }
@@ -1945,16 +1925,16 @@ input.checkbox.switch:checked
 {
 	flex-shrink: 0;
 	height: 28dp;
-	padding: 1dp 12dp 0dp 12dp; /* optical: Consolas sits high */
+	padding: 0dp 12dp 1dp 12dp;
 	line-height: 24dp;
 	border: 1dp #2ad4ff;
 	border-bottom-width: 3dp;
 	border-radius: 3dp;
 	background-color: #0b4d86;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 11dp;
-	font-weight: bold;
-	letter-spacing: 1dp;
+	font-weight: normal;
+	letter-spacing: 0.5dp;
 	text-transform: uppercase;
 	color: #8cf0ff;
 }
@@ -2004,9 +1984,9 @@ input.checkbox.switch:checked
 	text-align: center;
 	white-space: nowrap;
 	line-height: 26dp;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 11dp;
-	font-weight: bold;
+	font-weight: normal;
 	color: #ffa52e;
 }
 
@@ -2123,7 +2103,7 @@ input.checkbox.switch:checked
 	min-width: 0dp;
 	margin-left: 10dp;
 	white-space: nowrap;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 12dp;
 	color: #9a93d6;
 }
@@ -2135,7 +2115,7 @@ input.checkbox.switch:checked
 	flex-shrink: 0;
 	padding: 0dp 12dp 8dp 12dp;
 	white-space: pre-line;
-	font-family: "Segoe UI";
+	font-family: "Play";
 	font-size: 12dp;
 	font-weight: bold;
 	color: #ff6a4d;
@@ -2159,15 +2139,15 @@ input.checkbox.switch:checked
 {
 	flex: 1;
 	height: 34dp;
-	padding-top: 1dp; /* optical: Consolas sits high */
+	padding-top: 0dp;
 	line-height: 30dp;
 	border: 1dp #5a52c8;
 	border-bottom-width: 3dp;
 	border-radius: 3dp;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 12dp;
-	font-weight: bold;
-	letter-spacing: 1.5dp;
+	font-weight: normal;
+	letter-spacing: 0.75dp;
 	text-transform: uppercase;
 }
 
@@ -2200,7 +2180,7 @@ input.checkbox.switch:checked
 	box-sizing: border-box;
 	border-top: 1dp #5a52c8;
 	background-color: #1a1650;
-	font-family: "Consolas";
+	font-family: "Russo One";
 	font-size: 11dp;
 	line-height: 14dp;
 	color: #c9c4f0;
@@ -2278,7 +2258,7 @@ input.checkbox.switch:checked
 #tabbar button:hover { decorator: linear-gradient(to bottom, #4f48c8, #241f66); color: #ffe81f; }
 #tabbar button.active, #tabbar button.active:hover { decorator: none; color: #ffe81f; }
 #statusbar { decorator: linear-gradient(to bottom, #2a2478, #0d0b2b); }
-.page, .card { decorator: image(stars_dim.tga repeat); }
+.card { decorator: image(stars_dim.tga repeat); }
 .sb-brand { color: #ffa52e; }
 .chev { image-color: #ffe81f; }
 #number_input { color: #ffe81f; }
@@ -2350,17 +2330,17 @@ input.checkbox.switch:checked
 	decorator: linear-gradient(to bottom, #8c0d0a, #ff4a2e);
 	border-color: #7a0f0c #ffb48c #ffb48c #7a0f0c; color: #ffffff;
 }
-#mute_btn, .small-btn, #clear_logs, #card_cancel, #acard_cancel, #transport_udp, #transport_tcp, .toggles button
+.small-btn, #clear_logs, #card_cancel, #acard_cancel, #transport_udp, #transport_tcp, .toggles button
 {
 	decorator: linear-gradient(to bottom, #3a349c, #1a1650);
 	border-color: #8f88ff #2a2478 #2a2478 #8f88ff; color: #f4f1ff;
 }
-#mute_btn:hover, .small-btn:hover, #clear_logs:hover, #card_cancel:hover, #acard_cancel:hover, #transport_udp:hover, #transport_tcp:hover, .toggles button:hover
+.small-btn:hover, #clear_logs:hover, #card_cancel:hover, #acard_cancel:hover, #transport_udp:hover, #transport_tcp:hover, .toggles button:hover
 {
 	decorator: linear-gradient(to bottom, #8f88ff, #3a349c);
 	border-color: #8f88ff #2a2478 #2a2478 #8f88ff; color: #f4f1ff;
 }
-#mute_btn:active, .small-btn:active, #clear_logs:active, #card_cancel:active, #acard_cancel:active, #transport_udp:active, #transport_tcp:active, .toggles button:active
+.small-btn:active, #clear_logs:active, #card_cancel:active, #acard_cancel:active, #transport_udp:active, #transport_tcp:active, .toggles button:active
 {
 	decorator: linear-gradient(to bottom, #1a1650, #3a349c);
 	border-color: #2a2478 #8f88ff #8f88ff #2a2478; color: #f4f1ff;
@@ -2380,17 +2360,17 @@ input.checkbox.switch:checked
 	decorator: linear-gradient(to bottom, #0a3f8c, #1f9be8);
 	border-color: #0a5cb0 #a8ecff #a8ecff #0a5cb0; color: #ffffff;
 }
-#mute_btn.on, #tog_dnd.on
+#tog_dnd.on
 {
 	decorator: linear-gradient(to bottom, #ffb21f, #a85a00);
 	border-color: #ffe9a0 #5a2e00 #5a2e00 #ffe9a0; color: #1a0d00;
 }
-#mute_btn.on:hover, #tog_dnd.on:hover
+#tog_dnd.on:hover
 {
 	decorator: linear-gradient(to bottom, #ffc64f, #ffb21f);
 	border-color: #ffe9a0 #5a2e00 #5a2e00 #ffe9a0; color: #1a0d00;
 }
-#mute_btn.on:active, #tog_dnd.on:active
+#tog_dnd.on:active
 {
 	decorator: linear-gradient(to bottom, #a85a00, #ffb21f);
 	border-color: #5a2e00 #ffe9a0 #ffe9a0 #5a2e00; color: #1a0d00;
@@ -2423,3 +2403,83 @@ input.range sliderbar, input.range sliderbar:hover, input.range slidertrack:hove
 .contact-row.starred .avatar.noletter { decorator: image(person.tga contain), radial-gradient(circle at 35% 30%, #ffb84a, #d86a00 60%, #7a3400); image-color: #ffffff; }
 .acct-badge { border-color: #ffc400; background-color: #ffc400; color: #1a0d00; }
 .menu-title, .panel-title { color: #ffe81f; }
+
+/* Pictures on the big buttons: a handset (call), with waves (accept, and
+   call while hovered) and lying down (hang up,
+   reject). */
+.controls button { font-size: 16dp; letter-spacing: 1.5dp; }
+/* Icon and caption stand together in the middle: the caption is centred in
+   what the icon (38dp, at a fixed place per button) leaves free. */
+.controls button { padding-left: 40dp; }
+#accept_btn, #reject_btn
+{ font-size: 14dp; letter-spacing: 1dp; }
+
+/* The speaker and microphone pictures carry their own colours. */
+.level-icon, .level-row.muted .level-icon { image-color: #ffffff; }
+.level-row.unavailable .level-icon { image-color: #5b549c; }
+
+/* * 0 # have no letters: the digit takes the middle of the key. (1 keeps the
+   empty line, so it stays level with 2 and 3.) */
+#dial_9 .letters, #dial_10 .letters, #dial_11 .letters { display: none; }
+#dial_9 .digit { position: relative; top: 2dp; } /* the asterisk sits high */
+#call_btn { decorator: image(ic_call.tga contain 42% center), linear-gradient(to bottom, #4ee03a, #0c6e14); }
+#call_btn:hover { decorator: image(ic_call_hot.tga contain 42% center), linear-gradient(to bottom, #74f75c, #2fb024); }
+#call_btn:active { decorator: image(ic_call_hot.tga contain 42% center), linear-gradient(to bottom, #0c6e14, #4ee03a); }
+#accept_btn { decorator: image(ic_answer.tga contain 18% center), linear-gradient(to bottom, #4ee03a, #0c6e14); }
+#accept_btn:hover { decorator: image(ic_answer.tga contain 18% center), linear-gradient(to bottom, #74f75c, #2fb024); }
+#accept_btn:active { decorator: image(ic_answer.tga contain 18% center), linear-gradient(to bottom, #0c6e14, #4ee03a); }
+#hangup_btn { decorator: image(ic_hangup.tga contain 36% center), linear-gradient(to bottom, #ff4a2e, #8c0d0a); }
+#hangup_btn:hover { decorator: image(ic_hangup_hot.tga contain 36% center), linear-gradient(to bottom, #ff6e4c, #c81c16); }
+#hangup_btn:active { decorator: image(ic_hangup_hot.tga contain 36% center), linear-gradient(to bottom, #8c0d0a, #ff4a2e); }
+#reject_btn { decorator: image(ic_hangup.tga contain 30% center), linear-gradient(to bottom, #ff4a2e, #8c0d0a); }
+#reject_btn:hover { decorator: image(ic_hangup_hot.tga contain 30% center), linear-gradient(to bottom, #ff6e4c, #c81c16); }
+#reject_btn:active { decorator: image(ic_hangup_hot.tga contain 30% center), linear-gradient(to bottom, #8c0d0a, #ff4a2e); }
+#tog_rec { decorator: image(ic_rec.tga contain 30% center), linear-gradient(to bottom, #3a349c, #1a1650); }
+#tog_rec:hover { decorator: image(ic_rec.tga contain 30% center), linear-gradient(to bottom, #8f88ff, #3a349c); }
+#tog_rec.on { decorator: image(ic_rec.tga contain 30% center), linear-gradient(to bottom, #ff4a2e, #8c0d0a); }
+#tog_rec { padding-left: 20dp; }
+#tog_rec.disabled { padding-left: 0dp; }
+#tog_rec.disabled, #tog_rec.disabled:hover { decorator: none; }
+
+/* ------------------------------------------------------------ living sky */
+
+/* Behind everything, never in the way of the mouse: a slow ringed planet,
+   two layers of twinkling stars and an occasional comet. The panels are
+   slightly see-through, so the sky shows in their empty parts. */
+#sky, #sky div { position: absolute; pointer-events: none; }
+#sky { left: 0dp; top: 0dp; width: 100%; height: 100%; overflow: hidden; z-index: 0; }
+#app { position: relative; z-index: 1; }
+#planet
+{
+	left: 120dp; top: 330dp; width: 260dp; height: 260dp;
+	decorator: image(planet.tga fill);
+	animation: 14s sine-in-out infinite alternate drift;
+}
+.twinkle { left: 0dp; top: 0dp; width: 100%; height: 100%; }
+#twinkle1 { decorator: image(twinkle1.tga repeat); animation: 1.9s sine-in-out infinite alternate twinkle; }
+#twinkle2 { decorator: image(twinkle2.tga repeat); animation: 3.1s sine-in-out infinite alternate twinkle; }
+#comet
+{
+	left: -140dp; top: 90dp; width: 130dp; height: 10dp;
+	decorator: image(comet.tga fill);
+	animation: 11s linear infinite comet;
+}
+@keyframes drift { from { transform: translate(-14dp, 10dp) rotate(-4deg); } to { transform: translate(14dp, -14dp) rotate(4deg); } }
+@keyframes twinkle { from { opacity: 0.1; } to { opacity: 1; } }
+@keyframes comet
+{
+	0%   { transform: translate(0dp, 0dp) rotate(24deg); }
+	16%  { transform: translate(620dp, 276dp) rotate(24deg); }
+	100% { transform: translate(620dp, 276dp) rotate(24deg); }
+}
+.page { background-color: #0d0b2bc8; decorator: none; }
+#tabbar button.active, #tabbar button.active:hover { background-color: #0d0b2b; border-bottom-color: #0d0b2b; }
+#history_list, #contact_list, #history_empty, #contact_empty, .set-group { background-color: #151243b0; }
+#logs { background-color: #05041ac0; }
+.log-line:nth-child(even) { background-color: #1a165060; }
+
+/* Ringing: the status line and the accept button pulse. */
+#call_status.ringing { animation: 0.6s sine-in-out infinite alternate pulse; }
+#accept_btn { animation: 0.5s sine-in-out infinite alternate pulse; }
+#tog_rec.on { animation: 0.8s sine-in-out infinite alternate pulse; }
+@keyframes pulse { from { opacity: 1; } to { opacity: 0.6; } }
