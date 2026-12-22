@@ -1,9 +1,15 @@
+<div align="center">
+
 # sosip
 
-A small SIP softphone for Windows: one window, one call at a time, one `.exe`. C++20, on
-[baresip](https://github.com/baresip/baresip) and [RmlUi](https://github.com/mikke89/RmlUi).
+**S**mall **O**ld-**S**chool **I**nternet **P**hone
 
-![A call from the dialpad, then the history and the contacts](docs/demo.gif)
+A SIP softphone for Windows: one window, one call at a time, one `.exe`.<br>
+C++20, on [baresip](https://github.com/baresip/baresip) and [RmlUi](https://github.com/mikke89/RmlUi).
+
+<img src="docs/demo.gif" width="400" alt="A call from the dialpad, then the history and the contacts">
+
+</div>
 
 ## What it does
 
