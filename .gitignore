@@ -10,9 +10,21 @@ __pycache__/
 .env.*
 !.env.example
 *.log
+CMakeUserPresets.json
+# Never published: keys, debug output, the app's own data
+*.key
+*.pem
+*.pdb
+*.dmp
+*.wav
+recordings/
+/accounts.json
+/control.json
 .cocoindex_code/
 # Local tools and notes of the people working here, never published
 .claude/
+.codex/
+.cursor/
 .codebase-memory/
 .opencode/
 .vscode/
