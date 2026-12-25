@@ -158,6 +158,11 @@ void CallRecorder::connected(const std::string &uri, const std::string &name, lo
         entry_.name = name;
 }
 
+void CallRecorder::recorded(const std::string &file) {
+    if (active_)
+        entry_.recording = file;
+}
+
 std::optional<HistoryEntry> CallRecorder::closed(bool local, const std::string &error, long long now) {
     if (!active_)
         return std::nullopt;

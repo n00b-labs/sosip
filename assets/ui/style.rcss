@@ -579,18 +579,22 @@ input selection
 #call_display.ringing    { border-color: #ffe81f; background-color: #4a3200; }
 #call_display.connected  { border-color: #4dff88; background-color: #0b5a2a; }
 #call_display.failed     { border-color: #ff6a4d; background-color: #4d1010; }
+#call_display.held       { border-color: #ffc400; background-color: #4a3200; }
 #call_display.connecting #number_input, #call_display.connecting #call_status,
 #call_display.ringing #number_input, #call_display.ringing #call_status,
 #call_display.connected #number_input, #call_display.connected #call_status,
-#call_display.failed #number_input, #call_display.failed #call_status { background-color: transparent; }
+#call_display.failed #number_input, #call_display.failed #call_status,
+#call_display.held #number_input, #call_display.held #call_status { background-color: transparent; }
 #call_display.connecting #number_input:placeholder-shown { color: #3f78b4; }
 #call_display.ringing #number_input:placeholder-shown { color: #9c7a2a; }
 #call_display.connected #number_input:placeholder-shown { color: #4fae74; }
 #call_display.failed #number_input:placeholder-shown { color: #b06058; }
+#call_display.held #number_input:placeholder-shown { color: #9c7a2a; }
 #call_display.connecting #call_status { color: #8cf0ff; border-top-color: #1f5f9c; }
 #call_display.ringing #call_status    { color: #ffe81f; border-top-color: #7a5600; }
 #call_display.connected #call_status  { color: #b8ffcf; border-top-color: #1f8f4a; }
 #call_display.failed #call_status     { color: #ff9c86; border-top-color: #8c2a20; }
+#call_display.held #call_status       { color: #ffe81f; border-top-color: #7a5600; }
 
 /* Dial pad: 3 x 4 keys that share the free height. */
 #dialpad
@@ -926,7 +930,8 @@ input.range sliderarrowinc
 	color: #c9c4f0;
 }
 
-/* DND / AA / CONF / REC: small toggles, state by class. */
+/* DND / AA / HOLD / REC: small toggles, state by class. REC is "armed" when
+   the next call will be recorded and "on" while one is. */
 .toggles
 {
 	display: flex;
@@ -966,11 +971,18 @@ input.range sliderarrowinc
 	color: #8cf0ff;
 }
 
-#tog_dnd.on
+#tog_dnd.on,
+#tog_hold.on
 {
 	border-color: #ffc400;
 	background-color: #6b4a00;
 	color: #ffe81f;
+}
+
+#tog_rec.armed
+{
+	border-color: #ff8a5c;
+	color: #ffb09a;
 }
 
 #tog_rec.on
@@ -1218,6 +1230,8 @@ input.range sliderarrowinc
 	color: #c9c4f0;
 }
 
+#hold_music_play { width: 62dp; text-align: center; } /* Listen and Stop take one place */
+.small-btn.hidden { display: none; }
 .small-btn:hover  { background-color: #221d68; border-color: #2ad4ff; color: #8cf0ff; }
 .small-btn:active { background-color: #0b4d86; }
 
@@ -1771,6 +1785,17 @@ input.checkbox.switch:checked
 	min-width: 0dp;
 }
 
+/* The call was recorded. */
+.hist-rec
+{
+	flex-shrink: 0;
+	width: 20dp; /* the dot is half of its picture */
+	height: 20dp;
+	margin-left: 6dp;
+	margin-right: -4dp;
+	decorator: image(ic_rec.tga contain);
+}
+
 .hist-name
 {
 	height: 19dp;
@@ -1900,7 +1925,12 @@ input.checkbox.switch:checked
 	background-color: #0b4d86;
 }
 
-/* Not available yet (contacts are step 7). */
+.menu-item.hidden,
+.menu-sep.hidden
+{
+	display: none;
+}
+
 .menu-item.disabled,
 .menu-item.disabled:hover,
 .menu-item.disabled:active
@@ -2275,7 +2305,6 @@ input.checkbox.switch:checked
 	border-left: 1dp #3b3499;
 	font-weight: bold;
 	letter-spacing: 1dp;
-	text-transform: uppercase;
 	color: #8a83c8;
 }
 
@@ -2350,17 +2379,17 @@ input.checkbox.switch:checked
 	decorator: linear-gradient(to bottom, #0c6e14, #4ee03a);
 	border-color: #0a8a18 #c4ffa8 #c4ffa8 #0a8a18; color: #ffffff;
 }
-#hangup_btn, #reject_btn, #tog_rec.on
+#hangup_btn, #reject_btn, #tog_rec.on, #hold_music_play.on
 {
 	decorator: linear-gradient(to bottom, #ff4a2e, #8c0d0a);
 	border-color: #ffb48c #7a0f0c #7a0f0c #ffb48c; color: #ffffff;
 }
-#hangup_btn:hover, #reject_btn:hover, #tog_rec.on:hover
+#hangup_btn:hover, #reject_btn:hover, #tog_rec.on:hover, #hold_music_play.on:hover
 {
 	decorator: linear-gradient(to bottom, #ff6e4c, #ff4a2e);
 	border-color: #ffb48c #7a0f0c #7a0f0c #ffb48c; color: #ffffff;
 }
-#hangup_btn:active, #reject_btn:active, #tog_rec.on:active
+#hangup_btn:active, #reject_btn:active, #tog_rec.on:active, #hold_music_play.on:active
 {
 	decorator: linear-gradient(to bottom, #8c0d0a, #ff4a2e);
 	border-color: #7a0f0c #ffb48c #ffb48c #7a0f0c; color: #ffffff;
@@ -2395,17 +2424,17 @@ input.checkbox.switch:checked
 	decorator: linear-gradient(to bottom, #0a3f8c, #1f9be8);
 	border-color: #0a5cb0 #a8ecff #a8ecff #0a5cb0; color: #ffffff;
 }
-#tog_dnd.on
+#tog_dnd.on, #tog_hold.on
 {
 	decorator: linear-gradient(to bottom, #ffb21f, #a85a00);
 	border-color: #ffe9a0 #5a2e00 #5a2e00 #ffe9a0; color: #1a0d00;
 }
-#tog_dnd.on:hover
+#tog_dnd.on:hover, #tog_hold.on:hover
 {
 	decorator: linear-gradient(to bottom, #ffc64f, #ffb21f);
 	border-color: #ffe9a0 #5a2e00 #5a2e00 #ffe9a0; color: #1a0d00;
 }
-#tog_dnd.on:active
+#tog_dnd.on:active, #tog_hold.on:active
 {
 	decorator: linear-gradient(to bottom, #a85a00, #ffb21f);
 	border-color: #5a2e00 #ffe9a0 #ffe9a0 #5a2e00; color: #1a0d00;
@@ -2478,10 +2507,15 @@ input.range sliderbar, input.range sliderbar:hover, input.range slidertrack:hove
 #reject_btn:active { decorator: image(ic_hangup_hot.tga contain 30.7% -1px), linear-gradient(to bottom, #8c0d0a, #ff4a2e); }
 #tog_rec { decorator: image(ic_rec.tga contain 30% center), linear-gradient(to bottom, #3a349c, #1a1650); }
 #tog_rec:hover { decorator: image(ic_rec.tga contain 30% center), linear-gradient(to bottom, #8f88ff, #3a349c); }
-#tog_rec.on { decorator: image(ic_rec.tga contain 30% center), linear-gradient(to bottom, #ff4a2e, #8c0d0a); }
+#tog_rec.on, #tog_rec.on:hover { decorator: image(ic_rec_on.tga contain 30% center), linear-gradient(to bottom, #ff4a2e, #8c0d0a); }
+#tog_rec.armed { decorator: image(ic_rec.tga contain 30% center), linear-gradient(to bottom, #6b1a2a, #2a0d30); }
+#tog_rec.armed:hover { decorator: image(ic_rec.tga contain 30% center), linear-gradient(to bottom, #8c2438, #4a1440); }
 #tog_rec { padding-left: 20dp; }
-#tog_rec.disabled { padding-left: 0dp; }
-#tog_rec.disabled, #tog_rec.disabled:hover { decorator: none; }
+#tog_hold { decorator: image(ic_hold.tga contain 24% center), linear-gradient(to bottom, #3a349c, #1a1650); padding-left: 20dp; }
+#tog_hold:hover { decorator: image(ic_hold.tga contain 24% center), linear-gradient(to bottom, #8f88ff, #3a349c); }
+#tog_hold.on { decorator: image(ic_hold.tga contain 24% center), linear-gradient(to bottom, #ffb21f, #a85a00); image-color: #1a0d00; }
+#tog_hold.on:hover { decorator: image(ic_hold.tga contain 24% center), linear-gradient(to bottom, #ffc64f, #ffb21f); }
+#tog_hold.disabled, #tog_hold.disabled:hover { decorator: none; padding-left: 0dp; }
 
 /* ------------------------------------------------------------ living sky */
 

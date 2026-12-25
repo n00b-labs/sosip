@@ -62,6 +62,12 @@ bool SettingsStore::load(std::string &error) {
     read_bool("call_sounds", settings.call_sounds);
     if (root.find("sounds_device") && !root.get_string("sounds_device", settings.sounds_device))
         warnings.push_back("\"sounds_device\" is not a string; ignored");
+    read_bool("auto_record", settings.auto_record);
+    if (root.find("recordings_dir") && !root.get_string("recordings_dir", settings.recordings_dir))
+        warnings.push_back("\"recordings_dir\" is not a string; ignored");
+    read_bool("hold_music", settings.hold_music);
+    if (root.find("hold_music_file") && !root.get_string("hold_music_file", settings.hold_music_file))
+        warnings.push_back("\"hold_music_file\" is not a string; ignored");
     if (root.find("active_account") && !root.get_string("active_account", settings.active_account))
         warnings.push_back("\"active_account\" is not a string; ignored");
     read_bool("mcp_enabled", settings.mcp_enabled);
@@ -84,6 +90,10 @@ std::string SettingsStore::serialize() const {
                       ",\"always_on_top\":" + (settings.always_on_top ? "true" : "false") +
                       ",\"call_sounds\":" + (settings.call_sounds ? "true" : "false") +
                       ",\"sounds_device\":" + quote(settings.sounds_device) +
+                      ",\"auto_record\":" + (settings.auto_record ? "true" : "false") +
+                      ",\"recordings_dir\":" + quote(settings.recordings_dir) +
+                      ",\"hold_music\":" + (settings.hold_music ? "true" : "false") +
+                      ",\"hold_music_file\":" + quote(settings.hold_music_file) +
                       ",\"active_account\":" + quote(settings.active_account) +
                       ",\"mcp_enabled\":" + (settings.mcp_enabled ? "true" : "false") +
                       ",\"mcp_port\":" + std::to_string(settings.mcp_port) +
@@ -91,7 +101,8 @@ std::string SettingsStore::serialize() const {
                       ",\"mcp_token\":" + quote(settings.mcp_token);
     for (const auto &[key, value] : root_.object) {
         if (key == "version" || key == "dnd" || key == "auto_answer" || key == "always_on_top" ||
-            key == "call_sounds" || key == "sounds_device" || key == "active_account" ||
+            key == "call_sounds" || key == "sounds_device" || key == "auto_record" ||
+            key == "recordings_dir" || key == "hold_music" || key == "hold_music_file" || key == "active_account" ||
             key == "mcp_enabled" || key == "mcp_port" || key == "mcp_require_token" || key == "mcp_token")
             continue;
         out += "," + quote(key) + ":" + json::serialize(value);

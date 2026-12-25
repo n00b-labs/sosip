@@ -68,7 +68,7 @@ constexpr const char *kIdMicValue = "mic_value";
 // Toggles under the levels.
 constexpr const char *kIdTogDnd = "tog_dnd";
 constexpr const char *kIdTogAa = "tog_aa";
-constexpr const char *kIdTogConf = "tog_conf";
+constexpr const char *kIdTogHold = "tog_hold";
 constexpr const char *kIdTogRec = "tog_rec";
 constexpr const char *kIdMicBtn = "mic_btn";
 constexpr const char *kIdMicLabel = "mic_label";
@@ -97,6 +97,17 @@ constexpr const char *kIdCallSounds = "call_sounds";
 constexpr const char *kIdSoundsBtn = "sounds_btn";
 constexpr const char *kIdSoundsLabel = "sounds_label";
 constexpr const char *kIdSoundsPopup = "sounds_popup";
+// Settings tab: call recording.
+constexpr const char *kIdAutoRecord = "auto_record";
+constexpr const char *kIdRecFolder = "rec_folder";
+constexpr const char *kIdRecFolderChange = "rec_folder_change";
+constexpr const char *kIdRecFolderOpen = "rec_folder_open";
+// Settings tab: what a held call hears.
+constexpr const char *kIdHoldMusic = "hold_music";
+constexpr const char *kIdHoldMusicName = "hold_music_name";
+constexpr const char *kIdHoldMusicPlay = "hold_music_play";
+constexpr const char *kIdHoldMusicReset = "hold_music_reset";
+constexpr const char *kIdHoldMusicChange = "hold_music_change";
 constexpr const char *kIdAccountMenu = "account_menu";
 constexpr const char *kIdAMenuTitle = "amenu_title";
 constexpr const char *kIdAMenuUse = "amenu_use";
@@ -139,6 +150,11 @@ constexpr const char *kIdMenuTitle = "menu_title";
 constexpr const char *kIdMenuCall = "menu_call";
 constexpr const char *kIdMenuCopy = "menu_copy";
 constexpr const char *kIdMenuAddContact = "menu_add_contact";
+// Shown for a recorded call only.
+constexpr const char *kIdMenuRecSep = "menu_rec_sep";
+constexpr const char *kIdMenuPlay = "menu_play";
+constexpr const char *kIdMenuShowRec = "menu_show_rec";
+constexpr const char *kIdMenuDeleteRec = "menu_delete_rec";
 constexpr const char *kIdMenuDelete = "menu_delete";
 constexpr const char *kIdMenuClear = "menu_clear";
 // Contacts tab.

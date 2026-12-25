@@ -41,9 +41,21 @@ struct UiState {
     sosip::HistoryStore history;
     sosip::CallRecorder recorder;
     sosip::ContactStore contacts; // %APPDATA%\sosip\contacts.json
-    sosip::SettingsStore settings; // %APPDATA%\sosip\settings.json: DND, AA, active account
+    sosip::SettingsStore settings; // %APPDATA%\sosip\settings.json: DND, AA, recording, active account
     sosip::AutoAnswer auto_answer;
     bool recording = false; // the engine is writing the call to a WAV file
+    bool dialog_open = false; // for the recordings folder or the hold music
+    // Hold music is read on another thread (audio/music_file.h).
+    struct HoldMusicView {
+        std::uint64_t request = 0; // the newest one; older results are dropped
+        bool loading = false;
+        bool choosing = false;     // a file just chosen: stored only when it can be played
+        bool ready = false;        // the engine has it
+        bool listening = false;    // it plays in the speaker
+        sosip::HoldMusic music;    // read last; kept while the switch is off
+        std::string error;
+    };
+    HoldMusicView hold_music;
     // Speaker / microphone: the Windows endpoint volume of the active
     // account's devices, read about once a second while the Phone tab shows.
     struct LevelView {
@@ -128,6 +140,7 @@ struct UiState {
     float history_menu_x = 0.f;
     float history_menu_y = 0.f;
     bool history_menu_clear_armed = false;
+    bool history_menu_rec_armed = false; // "Delete recording" was clicked once
     bool history_dirty = true;
     // Contacts tab: the same as the history tab, plus the contact card (an
     // overlay; card_key 0 = a new contact).
@@ -200,7 +213,8 @@ void bridge_set_number(UiState &ui, const std::string &number);
 // The next three return "" on success, else why nothing happened.
 std::string bridge_press_dial(UiState &ui, int index);
 // call, hangup, mute, accept, reject; the keys backspace (R), plus,
-// clear (C); the toggles dnd, aa, rec, conf.
+// clear (C); the toggles dnd, aa, hold (the connected call), rec (the
+// connected call: pause or go on; between calls: record every call).
 std::string bridge_press_action(UiState &ui, const std::string &action);
 // Speaker or microphone ("speaker" / "mic"): percent 0-100 or -1 to keep,
 // mute 0 / 1 or -1 to keep. The Windows endpoint itself: system-wide.
@@ -228,7 +242,8 @@ void bridge_history_search(UiState &ui, const std::string &query);
 // Run what the mouse would on the shown row at index (search applied):
 // "click" (number to the dialer), "double_click" (call it), "menu" (open
 // the right-click menu at the row), or a menu item: "call", "copy",
-// "add_contact", "delete", "clear" (index ignored, no confirmation).
+// "add_contact", "play", "show_recording", "delete_recording" (to the Recycle
+// Bin), "delete", "clear" (index ignored); none asks for confirmation.
 // Returns "" on success, else why nothing happened.
 std::string bridge_history_action(UiState &ui, int index, const std::string &action);
 
@@ -283,6 +298,17 @@ void bridge_mcp_restart(UiState &ui);
 // Border boxes, in context pixels, of the shown elements that have an id
 // (or of the ids listed): [{"id","x","y","w","h"}]. For layout checks.
 std::string bridge_layout_json(UiState &ui, const std::vector<std::string> &ids);
+
+// Record every call (-1 = keep, 0, 1) and the folder: null = keep, "" = the
+// default one, else a full path of an existing folder. Returns "" or why not.
+std::string bridge_recording_settings(UiState &ui, int enabled, const std::string *folder);
+// Music for held calls on/off (-1 = keep) and its file: null = keep, "" = the
+// built-in melody. The file is read afterwards: status tells how it went.
+// Plays it in the speaker, as the other side hears it; false stops.
+std::string bridge_listen(UiState &ui, bool on);
+std::string bridge_hold_music(UiState &ui, int enabled, const std::string *file);
+// Every loop: results of the jobs given to Explorer (ui/shell.h) and music that was read.
+void bridge_shell_tick(UiState &ui);
 
 // Feed a pointer gesture to the RmlUi context, as the Win32 backend does
 // for real mouse input: a move to (x, y) in context pixels, then for phase

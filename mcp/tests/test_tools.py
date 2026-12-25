@@ -83,6 +83,33 @@ def test_history_list_search_and_actions(tmp_path, monkeypatch):
         srv.shutdown()
 
 
+def test_recording_settings(tmp_path, monkeypatch):
+    monkeypatch.setattr(locate, "appdata_dir", lambda: tmp_path)
+    srv, state = start_fake_app(tmp_path / "control.json")
+    try:
+        server._app_control("recording_settings", {"enabled": True, "folder": ""})
+        server._app_control("history_action", {"action": "play", "index": 0})
+        assert state["calls"][-2:] == [("recording_settings", {"enabled": True, "folder": ""}),
+                                       ("history_action", {"action": "play", "index": 0})]
+        server._app_control("hold_music", {"file": ""})
+        assert state["calls"][-1] == ("hold_music", {"file": ""})
+        for bad in ({}, {"enabled": 1}, {"file": 3}):
+            try:
+                server._app_control("hold_music", bad)
+                assert False, f"expected SosipError for {bad}"
+            except app.SosipError:
+                pass
+        for bad in ({}, {"enabled": 1}, {"folder": None}):
+            try:
+                server._app_control("recording_settings", bad)
+                assert False, f"expected SosipError for {bad}"
+            except app.SosipError:
+                pass
+        assert server._app_history().entries[0].recording == ""
+    finally:
+        srv.shutdown()
+
+
 def test_history_action_validation(tmp_path, monkeypatch):
     monkeypatch.setattr(locate, "appdata_dir", lambda: tmp_path)
     srv, state = start_fake_app(tmp_path / "control.json")
@@ -156,7 +183,7 @@ def test_phone_keys_toggles_levels(tmp_path, monkeypatch):
     monkeypatch.setattr(locate, "appdata_dir", lambda: tmp_path)
     srv, state = start_fake_app(tmp_path / "control.json")
     try:
-        for press in ("backspace", "plus", "clear", "dnd", "aa", "rec", "conf"):
+        for press in ("backspace", "plus", "clear", "dnd", "aa", "hold", "rec"):
             assert server._app_control("press", {"press": press}).detail == {"press": press}
         server._app_control("level", {"device": "speaker", "percent": 40})
         server._app_control("level", {"device": "mic", "mute": True})

@@ -8,6 +8,7 @@ void CallStateMachine::reset() {
     peer_name_.clear();
     error_.clear();
     muted_ = false;
+    held_ = false;
 }
 
 void CallStateMachine::on_outgoing(const std::string &peer_uri, const std::string &peer_name) {
@@ -18,6 +19,7 @@ void CallStateMachine::on_outgoing(const std::string &peer_uri, const std::strin
     peer_name_ = peer_name;
     error_.clear();
     muted_ = false;
+    held_ = false;
 }
 
 void CallStateMachine::on_incoming(const std::string &peer_uri, const std::string &peer_name) {
@@ -28,6 +30,7 @@ void CallStateMachine::on_incoming(const std::string &peer_uri, const std::strin
     peer_name_ = peer_name;
     error_.clear();
     muted_ = false;
+    held_ = false;
 }
 
 void CallStateMachine::on_ringing() {
@@ -66,6 +69,7 @@ void CallStateMachine::on_failed(const std::string &text) {
     if (state_ == CallState::Idle)
         return;
     muted_ = false;
+    held_ = false;
     state_ = CallState::Failed;
     error_ = text;
 }
@@ -78,6 +82,11 @@ void CallStateMachine::clear_error() {
 void CallStateMachine::set_muted(bool muted) {
     if (state_ == CallState::Connected)
         muted_ = muted;
+}
+
+void CallStateMachine::set_held(bool held) {
+    if (state_ == CallState::Connected)
+        held_ = held;
 }
 
 } // namespace sosip

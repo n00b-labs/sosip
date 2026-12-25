@@ -50,12 +50,16 @@ TonePlayer::TonePlayer() = default;
 TonePlayer::~TonePlayer() { close(); }
 
 int TonePlayer::start(Tone tone, bool repeat, const std::string &device) {
+    return start(make_tone(tone), kToneRate, repeat, device);
+}
+
+int TonePlayer::start(std::vector<std::int16_t> samples, std::uint32_t rate, bool repeat, const std::string &device) {
     stop();
     auto stream = std::make_unique<Stream>();
-    stream->samples = make_tone(tone);
+    stream->samples = std::move(samples);
     stream->repeat = repeat;
     struct auplay_prm prm = {};
-    prm.srate = kToneRate;
+    prm.srate = rate;
     prm.ch = 1;
     prm.ptime = 40;
     prm.fmt = AUFMT_S16LE;

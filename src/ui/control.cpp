@@ -307,12 +307,12 @@ void execute(const RequestPtr &request, UiState &ui) {
         const std::string action = arg_string(*request, "action");
         static const char *const kActions[] = {"call", "hangup", "mute", "accept", "reject",
                                                "plus", "backspace", "clear",
-                                               "dnd", "aa", "rec", "conf"};
+                                               "dnd", "aa", "hold", "rec"};
         if (std::none_of(std::begin(kActions), std::end(kActions),
                          [&action](const char *a) { return action == a; })) {
             reply_error(request, "unknown action: " + action,
                         "use call, hangup, mute, accept, reject, backspace (R), plus, clear (C), "
-                        "dnd, aa, rec or conf");
+                        "dnd, aa, hold or rec");
             return;
         }
         if (const std::string why = bridge_press_action(ui, action); !why.empty()) {
@@ -387,11 +387,63 @@ void execute(const RequestPtr &request, UiState &ui) {
         }
         if (const std::string why = bridge_history_action(ui, index, action); !why.empty()) {
             reply_error(request, "history " + action + " did nothing: " + why,
-                        "use click, double_click, menu, call, copy, add_contact, delete or clear; "
+                        "use click, double_click, menu, call, copy, add_contact, play, show_recording, "
+                        "delete_recording, delete or clear; "
                         "history lists the rows");
             return;
         }
         reply(request, 200, "{\"ok\":true,\"action\":" + json::quote(action) + "}");
+        return;
+    }
+    if (cmd == "recording_settings") {
+        // {"enabled": bool, "folder": "<full path>" | ""}
+        const json::Value *enabled = request->args.find("enabled");
+        const json::Value *folder = request->args.find("folder");
+        if ((!enabled && !folder) || (enabled && enabled->type != json::Value::Type::Bool) ||
+            (folder && folder->type != json::Value::Type::String)) {
+            reply_error(request, "recording_settings needs \"enabled\" (true/false) and/or \"folder\" (a string)",
+                        "e.g. {\"enabled\": true}; folder \"\" is the default one");
+            return;
+        }
+        std::string path;
+        if (folder)
+            request->args.get_string("folder", path);
+        if (const std::string why = bridge_recording_settings(ui, enabled ? (enabled->boolean ? 1 : 0) : -1,
+                                                              folder ? &path : nullptr);
+            !why.empty()) {
+            reply_error(request, "recording settings not changed: " + why, "name an existing folder by its full path");
+            return;
+        }
+        reply(request, 200, "{\"ok\":true}");
+        return;
+    }
+    if (cmd == "hold_music") {
+        // {"enabled": bool, "file": "<full path>" | ""} or {"listen": bool}
+        if (const json::Value *on = request->args.find("listen"); on && on->type == json::Value::Type::Bool) {
+            if (const std::string why = bridge_listen(ui, on->boolean); !why.empty())
+                reply_error(request, "not played: " + why, "listen between calls");
+            else
+                reply(request, 200, "{\"ok\":true}");
+            return;
+        }
+        const json::Value *enabled = request->args.find("enabled");
+        const json::Value *file = request->args.find("file");
+        if ((!enabled && !file) || (enabled && enabled->type != json::Value::Type::Bool) ||
+            (file && file->type != json::Value::Type::String)) {
+            reply_error(request, "hold_music needs \"enabled\" (true/false) and/or \"file\" (a string)",
+                        "e.g. {\"enabled\": true}; file \"\" is the built-in melody");
+            return;
+        }
+        std::string path;
+        if (file)
+            request->args.get_string("file", path);
+        if (const std::string why = bridge_hold_music(ui, enabled ? (enabled->boolean ? 1 : 0) : -1,
+                                                      file ? &path : nullptr);
+            !why.empty()) {
+            reply_error(request, "hold music not changed: " + why, "name an existing music file");
+            return;
+        }
+        reply(request, 200, "{\"ok\":true}");
         return;
     }
     if (cmd == "level") {
@@ -661,7 +713,7 @@ void execute(const RequestPtr &request, UiState &ui) {
     reply_error(request, "unknown command: " + cmd,
                 "use status, devices, set_device, set_tab, set_number, dial, press, select_account, log, clear_logs, "
                 "history, history_search, history_action, contacts, contacts_search, contacts_action, "
-                "contact_card, level, accounts, account_action, account_card, mcp_settings, mcp_restart, "
+                "contact_card, level, recording_settings, hold_music, accounts, account_action, account_card, mcp_settings, mcp_restart, "
                 "mouse or screenshot");
 }
 

@@ -3,6 +3,8 @@
 #include "audio/devices.h"
 #include "config/store.h"
 #include "core/call_tones.h"
+#include "core/history.h"
+#include "core/recording.h"
 #include "sip/call_recorder.h"
 #include "sip/runtime.h"
 #include "sip/tone_player.h"
@@ -10,6 +12,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -34,6 +37,10 @@ constexpr int kWake = 1;
 constexpr uint64_t kRingbackDelayMs = 500;
 // How often a tone played once is asked whether it is over.
 constexpr uint64_t kToneEndCheckMs = 200;
+// A hold the other side cannot be told about yet (the previous one is not
+// answered) is offered again this often, for as long as a SIP request may take.
+constexpr uint64_t kHoldRetryMs = 300;
+constexpr int kHoldRetries = 32000 / 300;
 
 struct EngineState {
     SipEngine *engine = nullptr;
@@ -53,6 +60,17 @@ struct EngineState {
     bool early_player = false;  // the current call still plays on sounds_device
     TonePlayer player;
     struct tmr tone_tmr = {}; // the delayed ringing, or the end of a tone played once
+    bool auto_record = false;
+    std::string record_dir;
+    std::string record_fallback_dir;
+    bool auto_record_done = false; // decided for this call: a pause by hand is final
+    struct tmr hold_tmr = {};
+    int hold_retries = 0;
+    HoldMusic hold_music;
+    bool playing_music = false; // the current call is held with music
+    TonePlayer listen_player;   // the same music, played to the user
+    bool listening = false;
+    struct tmr listen_tmr = {};
 };
 
 std::string pl_string(const struct pl &pl) {
@@ -68,24 +86,47 @@ void post_event(EngineState *st, EngineEvent event) {
         delete msg;
 }
 
-// A finished recording, reported to the UI.
-void post_recording_stopped(EngineState *st) {
-    std::filesystem::path saved;
-    double seconds = 0;
-    if (!call_recorder_stop(saved, seconds))
-        return;
-    EngineEvent e;
-    e.type = EngineEventType::RecordingChanged;
-    e.recording = false;
-    e.text = path_to_utf8(saved);
-    e.seconds = seconds;
-    post_event(st, std::move(e));
-}
-
 EngineEvent simple_event(EngineEventType type) {
     EngineEvent e;
     e.type = type;
     return e;
+}
+
+void post_notice(EngineState *st, std::string text) {
+    EngineEvent e = simple_event(EngineEventType::Notice);
+    e.text = std::move(text);
+    post_event(st, std::move(e));
+}
+
+void post_recording(EngineState *st, bool recording, std::string text) {
+    EngineEvent e = simple_event(EngineEventType::RecordingChanged);
+    e.recording = recording;
+    e.text = std::move(text);
+    post_event(st, std::move(e));
+}
+
+// A new call is not on hold.
+void begin_call_extras(EngineState *st) {
+    st->auto_record_done = false;
+    st->playing_music = false;
+    call_recorder_hold(false);
+    call_filter_music(nullptr);
+}
+
+// The call is over: its recording ends with it. The filter stays as it is: at
+// the end of the program a held call may still send a moment of sound.
+void end_call_extras(EngineState *st) {
+    tmr_cancel(&st->hold_tmr);
+    FinishedRecording finished;
+    const bool recorded = call_recorder_stop(finished);
+    if (!recorded)
+        return;
+    if (!finished.complete)
+        post_notice(st, "The recording is not complete: the disk did not take all of it");
+    EngineEvent e = simple_event(EngineEventType::RecordingSaved);
+    e.text = finished.path.empty() ? std::string() : path_to_utf8(finished.path);
+    e.seconds = finished.seconds;
+    post_event(st, std::move(e));
 }
 
 // An event carrying a stable error code: mapped from baresip text (SIP
@@ -121,6 +162,79 @@ EngineEvent peer_event(EngineEventType type, const struct call *call) {
             e.peer_name = clean_line(name, kMaxPeerText);
     }
     return e;
+}
+
+// One file per call: the first start makes it, later ones go on in it.
+void start_recording(EngineState *st) {
+    if (call_recorder_active()) {
+        call_recorder_pause(false);
+        post_recording(st, true, "Recording goes on");
+        return;
+    }
+    const char *uri = call_peeruri(st->current_call);
+    const std::string name = recording_file_name(static_cast<long long>(std::time(nullptr)),
+                                                 dial_string_for(uri ? uri : "", st->account.server));
+    std::string error = "no folder for recordings";
+    for (const std::string &dir : {st->record_dir, st->record_fallback_dir}) {
+        if (dir.empty())
+            continue;
+        std::filesystem::path file = path_from_utf8(dir) / name;
+        std::string why;
+        if (call_recorder_start(file, why)) {
+            if (dir != st->record_dir)
+                post_notice(st, "The folder for recordings takes no file (" + error + "): the default one is used");
+            post_recording(st, true, "Recording: " + path_to_utf8(file));
+            return;
+        }
+        error = why;
+        if (dir == st->record_fallback_dir)
+            break;
+    }
+    post_event(st, engine_error(ErrorCode::Unknown, "the call is not recorded: " + error));
+}
+
+void on_hold_timer(void *arg);
+
+// offered: call_modify could send its offer. While the last one is still open
+// it sends nothing and reports no error.
+void check_hold_offer(EngineState *st, bool offered, int err) {
+    if (!offered && st->hold_retries-- > 0)
+        tmr_start(&st->hold_tmr, kHoldRetryMs, on_hold_timer, st);
+    else if (!offered || err)
+        post_notice(st, "The other side was not told about the hold: " +
+                            (offered ? map_errno(err).message : std::string("it did not answer the last change")));
+}
+
+void on_hold_timer(void *arg) {
+    auto *st = static_cast<EngineState *>(arg);
+    if (!st->current_call)
+        return;
+    const bool offered = call_refresh_allowed(st->current_call);
+    check_hold_offer(st, offered, offered ? call_modify(st->current_call) : 0);
+}
+
+// With music the server is not told: many servers would play their own
+// instead. For it the call simply goes on.
+void set_hold(EngineState *st, bool hold) {
+    struct call *call = st->current_call;
+    if ((call_is_onhold(call) || st->playing_music) == hold)
+        return;
+    bool offered = true;
+    int err = 0;
+    if (hold ? st->hold_music != nullptr : st->playing_music) {
+        st->playing_music = hold;
+        call_filter_music(hold ? st->hold_music : nullptr);
+    } else {
+        tmr_cancel(&st->hold_tmr);
+        st->hold_retries = kHoldRetries;
+        offered = call_refresh_allowed(call);
+        err = call_hold(call, hold);
+    }
+    call_recorder_hold(hold);
+    EngineEvent e = simple_event(EngineEventType::HoldChanged);
+    e.on_hold = hold;
+    post_event(st, std::move(e));
+    check_hold_offer(st, offered, err);
 }
 
 void stop_tone(EngineState *st) {
@@ -174,6 +288,37 @@ void start_tone(EngineState *st, Tone tone) {
         std::fprintf(stderr, "engine: a call sound could not be played: %d\n", err);
     else if (!repeat)
         tmr_start(&st->tone_tmr, kToneEndCheckMs, on_tone_end_timer, st);
+}
+
+void stop_listening(EngineState *st) {
+    tmr_cancel(&st->listen_tmr);
+    st->listen_player.stop();
+    if (!st->listening)
+        return;
+    st->listening = false;
+    post_event(st, simple_event(EngineEventType::ListenChanged));
+}
+
+void on_listen_timer(void *arg) {
+    auto *st = static_cast<EngineState *>(arg);
+    if (st->listen_player.finished())
+        stop_listening(st);
+    else
+        tmr_start(&st->listen_tmr, kToneEndCheckMs, on_listen_timer, st);
+}
+
+void listen(EngineState *st, const HoldMusic &music) {
+    stop_listening(st);
+    if (!music || st->current_call)
+        return;
+    EngineEvent e = simple_event(EngineEventType::ListenChanged);
+    if (const int err = st->listen_player.start(*music, kHoldMusicRate, false, sounds_device(st))) {
+        e.text = map_errno(err).message;
+    } else {
+        st->listening = e.listening = true;
+        tmr_start(&st->listen_tmr, kToneEndCheckMs, on_listen_timer, st);
+    }
+    post_event(st, std::move(e));
 }
 
 void on_ringback_timer(void *arg) { start_tone(static_cast<EngineState *>(arg), Tone::Ringback); }
@@ -244,6 +389,8 @@ void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
             break;
         st->current_call = call;
         st->early_player = false;
+        begin_call_extras(st);
+        stop_listening(st);
         play_action(st, st->tones.begin(false));
         EngineEvent e = peer_event(EngineEventType::IncomingCall, call);
         e.from_server = st->incoming_from_server;
@@ -254,6 +401,8 @@ void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
         if (struct call *call = bevent_get_call(event); is_current(st, call)) {
             st->current_call = call;
             st->early_player = false;
+            begin_call_extras(st);
+            stop_listening(st);
             play_action(st, st->tones.begin(true));
             post_event(st, peer_event(EngineEventType::OutgoingCall, call));
         }
@@ -277,6 +426,10 @@ void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
             voice_to_speaker(st, call);
             play_action(st, st->tones.connected());
             post_event(st, peer_event(EngineEventType::Connected, call));
+            // Both events come for one answer.
+            if (!st->auto_record_done && st->auto_record)
+                start_recording(st);
+            st->auto_record_done = true;
         }
         break;
     case BEVENT_CALL_CLOSED: {
@@ -285,7 +438,7 @@ void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
             break;
         st->current_call = nullptr;
         play_action(st, st->tones.closed(st->closing_local));
-        post_recording_stopped(st); // a recording ends with its call
+        end_call_extras(st);
         EngineEvent e = simple_event(EngineEventType::CallClosed);
         e.local = st->closing_local;
         if (const char *text = bevent_get_text(event); text && *text) {
@@ -441,6 +594,27 @@ void select_account(EngineState *st, const std::string &account_id) {
     }
 }
 
+void hang_up(EngineState *st, bool reject) {
+    if (st->current_ua && st->current_call) {
+        // ua_hangup emits CALL_CLOSED synchronously (ua.c ua_hangupf);
+        // closing_local marks that event as ours, so the UI does not
+        // treat it as a failure.
+        struct call *call = st->current_call;
+        st->closing_local = true;
+        ua_hangup(call_get_ua(call), call, reject ? 603 : 0, reject ? "Decline" : "Hung up");
+        st->closing_local = false;
+        if (st->current_call == call) {
+            // CLOSED was not delivered; close the visible call anyway.
+            st->current_call = nullptr;
+            play_action(st, st->tones.closed(true));
+            end_call_extras(st);
+            EngineEvent e = simple_event(EngineEventType::CallClosed);
+            e.local = true;
+            post_event(st, std::move(e));
+        }
+    }
+}
+
 void run_command(EngineState *st, EngineCommand &cmd) {
     switch (cmd.type) {
     case EngineCommandType::Call: {
@@ -472,25 +646,7 @@ void run_command(EngineState *st, EngineCommand &cmd) {
             (void)ua_answer(call_get_ua(st->current_call), st->current_call, VIDMODE_OFF);
         break;
     case EngineCommandType::Hangup:
-        if (st->current_ua && st->current_call) {
-            // ua_hangup emits CALL_CLOSED synchronously (ua.c ua_hangupf);
-            // closing_local marks that event as ours, so the UI does not
-            // treat it as a failure.
-            struct call *call = st->current_call;
-            const bool reject = cmd.scode == 603;
-            st->closing_local = true;
-            ua_hangup(call_get_ua(call), call, reject ? 603 : 0, reject ? "Decline" : "Hung up");
-            st->closing_local = false;
-            if (st->current_call == call) {
-                // CLOSED was not delivered; close the visible call anyway.
-                st->current_call = nullptr;
-                play_action(st, st->tones.closed(true));
-                post_recording_stopped(st);
-                EngineEvent e = simple_event(EngineEventType::CallClosed);
-                e.local = true;
-                post_event(st, std::move(e));
-            }
-        }
+        hang_up(st, cmd.scode == 603);
         break;
     case EngineCommandType::Mute:
         if (st->current_call) {
@@ -542,26 +698,30 @@ void run_command(EngineState *st, EngineCommand &cmd) {
         if (!cmd.flag)
             stop_tone(st);
         break;
+    case EngineCommandType::SetRecording: // from the next recording on
+        st->auto_record = cmd.flag;
+        st->record_dir = cmd.text;
+        st->record_fallback_dir = cmd.fallback_dir;
+        break;
+    case EngineCommandType::SetHoldMusic:
+        st->hold_music = cmd.music;
+        break;
+    case EngineCommandType::Listen:
+        listen(st, cmd.music);
+        break;
     case EngineCommandType::Record:
-        if (!cmd.flag) {
-            post_recording_stopped(st);
-            break;
-        }
+    case EngineCommandType::Hold:
+        // The call may have ended while the command was on its way.
         if (!st->current_call || call_state(st->current_call) != CALL_STATE_ESTABLISHED) {
-            post_event(st, engine_error(ErrorCode::Unknown, "recording needs a connected call"));
-            break;
-        }
-        {
-            std::string error;
-            std::filesystem::path file = path_from_utf8(cmd.text);
-            if (!call_recorder_start(file, error)) {
-                post_event(st, engine_error(ErrorCode::Unknown, "recording not started: " + error));
-                break;
-            }
-            EngineEvent e = simple_event(EngineEventType::RecordingChanged);
-            e.recording = true;
-            e.text = path_to_utf8(file); // another name when the wanted one was taken
-            post_event(st, std::move(e));
+            post_notice(st, cmd.type == EngineCommandType::Hold ? "Not held: the call is not connected"
+                                                                : "Not recorded: the call is not connected");
+        } else if (cmd.type == EngineCommandType::Hold) {
+            set_hold(st, cmd.flag);
+        } else if (cmd.flag) {
+            start_recording(st);
+        } else if (call_recorder_active()) {
+            call_recorder_pause(true);
+            post_recording(st, false, "Recording paused");
         }
         break;
     case EngineCommandType::Quit:
@@ -578,8 +738,10 @@ void on_mqueue(int id, void *data, void *arg) {
     const bool quit = st->engine->take_commands(commands);
     for (EngineCommand &cmd : commands)
         run_command(st, cmd);
-    if (quit)
+    if (quit) {
+        hang_up(st, false); // ua_stop_all would drop the call without a word
         re_cancel();
+    }
 }
 
 } // namespace
@@ -680,12 +842,15 @@ cleanup:
     }
     st.mq = static_cast<struct mqueue *>(mem_deref(st.mq));
     stop_tone(&st);
+    stop_listening(&st);
+    tmr_cancel(&st.hold_tmr);
     st.call_sounds = false; // the calls closed below end in silence
     if (runtime.ua_ready())
         ua_stop_all(true);
     if (st.bevent_registered)
         bevent_unregister(on_bevent);
     st.player.close(); // needs baresip
+    st.listen_player.close();
     call_recorder_unregister(); // a no-op when it was never registered
     runtime.close();
 }

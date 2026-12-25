@@ -9,8 +9,8 @@ accounts are never touched, and plays the other side of SIP itself:
   - a stranger calls while auto answer is on, then the account's server does;
   - the account's server is changed without typing the password again;
   - the in-app MCP server gets malformed UTF-8 and a silent client.
-No sound is sent; the window rings for a moment. Close sosip first: only
-one window runs at a time. Exit code 0 when every check passes.
+No sound is sent; the window rings for a moment. It runs beside an open
+sosip. Exit code 0 when every check passes.
 """
 import http.client
 import json
@@ -121,7 +121,8 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="sosip-sec-", ignore_cleanup_errors=True) as appdata:
         server, stranger = Peer(SERVER, False), Peer(STRANGER, True)
         # Its output names the audio devices and addresses of this machine.
-        window = subprocess.Popen([str(exe)], env={**os.environ, "APPDATA": appdata},
+        window = subprocess.Popen([str(exe)], env={**os.environ, "APPDATA": appdata,
+                                       "SOSIP_INSTANCE": f"test{os.getpid()}"},
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         control_file = Path(appdata) / "sosip" / "control.json"
 

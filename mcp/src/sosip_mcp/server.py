@@ -26,7 +26,7 @@ from . import app, cli, locate
 
 INSTRUCTIONS = """\
 sosip: a small Windows SIP softphone (baresip/re, RmlUi). The window has five tabs: phone (number, dialpad,
-call controls, R/+/C keys, speaker/mic levels, DND/AA/CONF/REC toggles), history (past calls, search,
+call controls, R/+/C keys, speaker/mic levels, DND/AA/HOLD/REC toggles), history (past calls, search,
 right-click menu), contacts (address book, search, contact card), account (account list with the active
 one, account card, devices) and logs.
 
@@ -143,7 +143,11 @@ class AppStatus(BaseModel):
     card_open: bool = False
     dnd: bool = False
     auto_answer: bool = False
+    on_hold: bool = False
     recording: bool = False
+    auto_record: bool = False
+    recordings_dir: str = ""
+    hold_music: dict | None = None
     speaker: dict | None = None
     mic: dict | None = None
     next: str
@@ -155,7 +159,7 @@ def _app_status() -> AppStatus:
            "IncomingRinging": "press accept or reject",
            "Connecting": "wait; app_status again",
            "OutgoingRinging": "wait; app_status again",
-           "Connected": "press mute or hangup; dial keys send DTMF",
+           "Connected": "press mute, hold, rec or hangup; dial keys send DTMF",
            "Ending": "app_status again until Idle",
            "Failed": "read status_text and app_log"}.get(s["call_state"], "app_status again")
     return AppStatus(**{k: s[k] for k in AppStatus.model_fields if k in s}, next=nxt)
@@ -177,11 +181,12 @@ class AppAnswer(BaseModel):
 
 DIAL_KEYS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")
 TABS = ("phone", "history", "contacts", "account", "logs")
-HISTORY_ACTIONS = ("click", "double_click", "menu", "call", "copy", "add_contact", "delete", "clear")
+HISTORY_ACTIONS = ("click", "double_click", "menu", "call", "copy", "add_contact", "play", "show_recording",
+                   "delete_recording", "delete", "clear")
 CONTACTS_ACTIONS = ("click", "double_click", "menu", "call", "copy", "edit", "delete", "new")
 CONTACT_FIELDS = ("name", "number")
 PRESS_ACTIONS = ("call", "hangup", "mute", "accept", "reject", "backspace", "plus", "clear",
-                 "dnd", "aa", "rec", "conf")
+                 "dnd", "aa", "hold", "rec")
 ACCOUNT_ACTIONS = ("use", "edit", "delete", "menu", "new")
 ACCOUNT_FIELDS = ("display_name", "login", "server", "port", "transport", "auth_user", "regint", "password")
 
@@ -287,6 +292,36 @@ def _app_control(action: str, changes: dict[str, Any] | None) -> AppAnswer:
         app.ask("set_device", **args)
         r = args
         nxt = "app_devices shows the new choice; it applies from the next call"
+    elif action == "recording_settings":
+        args = {}
+        if "enabled" in changes:
+            if not isinstance(changes["enabled"], bool):
+                raise app.SosipError("enabled must be true or false", "pass a boolean")
+            args["enabled"] = changes["enabled"]
+        if "folder" in changes:
+            if not isinstance(changes["folder"], str):
+                raise app.SosipError("folder must be text", "pass a full path, or \"\" for the default folder")
+            args["folder"] = changes["folder"]
+        if not args:
+            raise app.SosipError("recording_settings needs enabled and/or folder", "e.g. {\"enabled\": true}")
+        app.ask("recording_settings", **args)
+        r = args
+        nxt = "app_status shows auto_record and recordings_dir; they apply from the next recording"
+    elif action == "hold_music":
+        args = {}
+        if "enabled" in changes:
+            if not isinstance(changes["enabled"], bool):
+                raise app.SosipError("enabled must be true or false", "pass a boolean")
+            args["enabled"] = changes["enabled"]
+        if "file" in changes:
+            if not isinstance(changes["file"], str):
+                raise app.SosipError("file must be text", "pass a full path, or \"\" for the built-in melody")
+            args["file"] = changes["file"]
+        if not args:
+            raise app.SosipError("hold_music needs enabled and/or file", "e.g. {\"enabled\": true}")
+        app.ask("hold_music", **args)
+        r = args
+        nxt = "app_status: hold_music.ready, or hold_music.error when the file cannot be played"
     elif action == "account_action":
         what = changes.get("action")
         if what not in ACCOUNT_ACTIONS:
@@ -390,14 +425,16 @@ def _app_control(action: str, changes: dict[str, Any] | None) -> AppAnswer:
         raise app.SosipError(f"unknown action: {action!r}",
                              "use set_tab, set_number, dial, press, select_account, clear_logs, "
                              "history_search, history_action, contacts_search, contacts_action, contact_card, "
-                             "level, set_device, account_action, account_card, mcp_settings or mcp_restart")
+                             "level, set_device, recording_settings, hold_music, account_action, account_card, mcp_settings or "
+                             "mcp_restart")
     return AppAnswer(action=action, detail=r, next=nxt)
 
 
 @tool(ann("The running window: drive it", destructive=True))
 async def app_control(action: Literal["set_tab", "set_number", "dial", "press", "select_account", "clear_logs",
                                      "history_search", "history_action", "contacts_search", "contacts_action",
-                                     "contact_card", "level", "set_device", "account_action", "account_card",
+                                     "contact_card", "level", "set_device", "recording_settings", "hold_music",
+                                     "account_action", "account_card",
                                      "mcp_settings", "mcp_restart"],
                       changes: dict[str, Any] | None = None) -> AppAnswer:
     """Drive the user's open sosip window, as if its own tabs and buttons were pressed.
@@ -406,18 +443,25 @@ async def app_control(action: Literal["set_tab", "set_number", "dial", "press", 
     dial: changes={"key": "1".."9"|"*"|"0"|"#"} (appends; DTMF while Connected).
     press: changes={"press": ...}: call (a real call), hangup, mute, accept, reject; the keys
     backspace (R: delete the last character), plus, clear (C: empty the number); the toggles
-    dnd, aa (auto answer), rec (record the connected call), conf (refused: one call at a time).
+    dnd, aa (auto answer), hold (the connected call: hold or resume), rec (in a connected call:
+    start, pause or go on recording it, one file per call; otherwise: record every call on/off).
     level: changes={"device": "speaker"|"mic", "percent": 0-100, "mute": bool} — the Windows
     endpoint volume of the active account's device: system-wide.
     set_device: changes={"device": "mic"|"speaker"|"sounds", "index": N} (N from app_devices, 0 = Default)
     or {"device": ..., "id": "<device id>"} — which device the active account uses (next call);
     sounds: where ringing and the other call signals play, for every account (0 = Same as speaker).
+    recording_settings: changes={"enabled": bool, "folder": "<full path>"} — record every call from its
+    answer, and where the WAV files go (an existing folder; "" = the default one).
+    hold_music: changes={"enabled": bool, "file": "<full path>"} — what the other side hears on hold: an
+    mp3, wav, m4a, wma, flac or aac file ("" = the built-in melody); off: what the server plays.
     select_account: changes={"index": N}; clear_logs: no changes.
     history_search: changes={"query": "..."} (types into the history search; "" clears it).
     history_action: changes={"action": ..., "index": N}, N = a row index from app_history:
     click (number to the dialer), double_click (calls it — a real call), menu (opens the
     right-click menu at the row), or a menu item: call (a real call), copy, add_contact (opens the
-    contact card filled from the call), delete, clear (all rows, no index, no confirmation).
+    contact card filled from the call), play (the recording, in the user's player), show_recording
+    (in its folder), delete_recording (to the Recycle Bin), delete, clear (all rows, no index); none
+    asks for confirmation, and deleting a row keeps its recording.
     contacts_search: changes={"query": "..."}.
     contacts_action: changes={"action": ..., "index": N}, N from app_contacts: click, double_click
     (a real call), menu, call (a real call), copy, edit (opens the card), delete (no confirmation);
@@ -448,6 +492,7 @@ class HistoryRow(BaseModel):
     duration: int
     result: str
     error: str
+    recording: str = ""
 
 
 class AppHistory(BaseModel):
@@ -463,7 +508,7 @@ class AppHistory(BaseModel):
 
 def _app_history() -> AppHistory:
     h = app.ask("history")
-    rows = [HistoryRow(**{k: e[k] for k in HistoryRow.model_fields}) for e in h.get("entries", [])]
+    rows = [HistoryRow(**{k: e[k] for k in HistoryRow.model_fields if k in e}) for e in h.get("entries", [])]
     return AppHistory(**{k: h[k] for k in AppHistory.model_fields if k not in ("entries", "next")},
                       entries=rows,
                       next="app_control history_action with a row index; history_search to filter")
@@ -473,7 +518,8 @@ def _app_history() -> AppHistory:
 async def app_history() -> AppHistory:
     """List the call history rows exactly as the History tab shows them (newest first, the
     search applied): index, direction (in/out/missed), number, name, uri, time (Unix s) and
-    time_text, duration (s), result (answered/missed/rejected/cancelled/failed), error.
+    time_text, duration (s), result (answered/missed/rejected/cancelled/failed), error,
+    recording (full path of the call's WAV file, "" when it was not recorded).
     Also the search text, totals, the selected row and the open menu's row (-1 = none)."""
     return await call(_app_history)
 

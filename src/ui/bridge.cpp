@@ -1,12 +1,13 @@
 #include "ui/bridge.h"
 
+#include "audio/music_file.h"
 #include "audio/volume.h"
-#include "core/recording.h"
 #include "mcp/protocol.h"
 #include "support/rotating_log.h"
 #include "support/text.h"
 #include "support/version.h"
 #include "ui/mcp_server.h"
+#include "ui/shell.h"
 
 using namespace ui;
 
@@ -18,6 +19,7 @@ using namespace ui;
 #include <ctime>
 #include <filesystem>
 #include <optional>
+#include <utility>
 
 #include <RmlUi/Core/Context.h>
 #include <RmlUi/Core/Core.h>
@@ -322,6 +324,13 @@ std::string do_action(UiState &ui, const std::string &action) {
         ui.call.set_muted(muted);
         return {};
     }
+    if (action == "hold") {
+        if (!ui.call.can_hold())
+            return "hold needs a connected call";
+        auto command = make_command(sosip::EngineCommandType::Hold);
+        command.flag = !ui.call.held();
+        return send(ui, std::move(command)) ? std::string() : std::string(kEngineDown);
+    }
     if (action == "accept") {
         if (!ui.call.can_accept())
             return "there is no incoming call to accept";
@@ -343,7 +352,7 @@ std::string do_action(UiState &ui, const std::string &action) {
         return press_key(ui, action);
     if (action == "redial")
         return "redial is gone: R deletes the last character (backspace); History calls a number back";
-    if (action == "dnd" || action == "aa" || action == "rec" || action == "conf")
+    if (action == "dnd" || action == "aa" || action == "rec")
         return toggle(ui, action);
     return "unknown action: " + action;
 }
@@ -374,7 +383,7 @@ void show_action_error(UiState &ui, const std::string &action, const std::string
         add_log(ui, "Cannot " + action + ": " + error);
 }
 
-// ---- Phone extras: R / + / C, DND / AA / REC / CONF, levels ---------------
+// ---- Phone extras: R / + / C, DND / AA / REC, levels ---------------
 
 std::int64_t now_ms() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -417,9 +426,175 @@ std::string press_key(UiState &ui, const std::string &key) {
     return {};
 }
 
-std::string recordings_dir() {
+std::string default_recordings_dir() {
     const auto accounts = sosip::default_accounts_path();
     return accounts.empty() ? std::string() : sosip::path_to_utf8(accounts.parent_path() / "recordings");
+}
+
+std::string recordings_dir(const UiState &ui) {
+    const std::string &chosen = ui.settings.settings.recordings_dir;
+    return chosen.empty() ? default_recordings_dir() : chosen;
+}
+
+void send_recording(UiState &ui) {
+    auto command = make_command(sosip::EngineCommandType::SetRecording);
+    command.flag = ui.settings.settings.auto_record;
+    command.text = recordings_dir(ui);
+    command.fallback_dir = default_recordings_dir();
+    if (!send(ui, std::move(command)))
+        add_log(ui, std::string("Recording settings not applied: ") + kEngineDown);
+}
+
+void set_auto_record(UiState &ui, bool on) {
+    if (ui.settings.settings.auto_record == on)
+        return; // the switch was set from the settings, not by hand
+    ui.settings.settings.auto_record = on;
+    send_recording(ui);
+    save_settings(ui);
+    add_log(ui, on ? "Every call will be recorded" : "Calls are recorded only when REC is pressed");
+}
+
+// Already checked; the default folder is stored as "", so it follows APPDATA.
+void set_recordings_dir(UiState &ui, const std::string &dir) {
+    ui.settings.settings.recordings_dir = dir == default_recordings_dir() ? std::string() : dir;
+    send_recording(ui);
+    save_settings(ui);
+    add_log(ui, "Folder for recordings: " + recordings_dir(ui));
+}
+
+std::string shell(UiState &ui, sosip::ShellJob job, const std::string &path, std::uint64_t key = 0) {
+    if (path.empty())
+        return "APPDATA is not set: no folder for recordings";
+    return sosip::shell_start(job, sosip::path_from_utf8(path), key, ui.hwnd)
+               ? std::string()
+               : std::string("Windows gave no thread for it");
+}
+
+std::string pick_recordings_dir(UiState &ui) {
+    if (ui.dialog_open)
+        return "a dialog is already open";
+    const std::string dir = recordings_dir(ui);
+    std::error_code ec;
+    std::filesystem::create_directories(sosip::path_from_utf8(dir), ec); // so the dialog can start there
+    const std::string why = shell(ui, sosip::ShellJob::PickFolder, dir);
+    ui.dialog_open = why.empty();
+    return why;
+}
+
+// ---- Hold music -------------------------------------------------------------
+
+std::filesystem::path built_in_music() {
+    wchar_t exe[32768] = {};
+    GetModuleFileNameW(nullptr, exe, 32767);
+    return std::filesystem::path(exe).parent_path() / "assets" / "ui" / "hold_music.wav";
+}
+
+std::filesystem::path hold_music_path(const UiState &ui) {
+    const std::string &file = ui.settings.settings.hold_music_file;
+    return file.empty() ? built_in_music() : sosip::path_from_utf8(file);
+}
+
+// Where the chosen file is copied to; empty without APPDATA.
+std::filesystem::path hold_music_folder() {
+    const auto settings = sosip::default_settings_path();
+    return settings.empty() ? settings : settings.parent_path() / "hold_music";
+}
+
+std::string listen(UiState &ui, bool on) {
+    if (on && !ui.call.idle())
+        return "a call is going on";
+    if (on && !ui.hold_music.music)
+        return "there is no music";
+    auto command = make_command(sosip::EngineCommandType::Listen);
+    if (on)
+        command.music = ui.hold_music.music;
+    return send(ui, std::move(command)) ? std::string() : std::string(kEngineDown);
+}
+
+void send_hold_music(UiState &ui) {
+    auto command = make_command(sosip::EngineCommandType::SetHoldMusic);
+    if (ui.settings.settings.hold_music)
+        command.music = ui.hold_music.music;
+    ui.hold_music.ready = command.music != nullptr;
+    if (!send(ui, std::move(command)))
+        add_log(ui, std::string("Hold music not applied: ") + kEngineDown);
+}
+
+void load_hold_music(UiState &ui, const std::filesystem::path &path, bool choosing, bool copy) {
+    ui.hold_music.choosing = choosing;
+    ui.hold_music.loading =
+        sosip::music_load(path, ++ui.hold_music.request, copy ? hold_music_folder() : std::filesystem::path());
+    if (!ui.hold_music.loading)
+        ui.hold_music.error = "Windows gave no thread to read it";
+}
+
+// As the settings say. With the switch off too: "Listen" plays it.
+void apply_hold_music(UiState &ui) {
+    load_hold_music(ui, hold_music_path(ui), false, !ui.settings.settings.hold_music_file.empty());
+}
+
+void set_hold_music(UiState &ui, bool on) {
+    if (ui.settings.settings.hold_music == on)
+        return;
+    ui.settings.settings.hold_music = on;
+    save_settings(ui);
+    send_hold_music(ui);
+    add_log(ui, on ? "A held call hears music" : "A held call hears what the server plays, if anything");
+}
+
+void reset_hold_music(UiState &ui) {
+    ui.hold_music.error.clear();
+    ui.settings.settings.hold_music_file.clear();
+    save_settings(ui);
+    apply_hold_music(ui);
+    add_log(ui, "Hold music: the built-in melody");
+}
+
+void hold_music_loaded(UiState &ui, sosip::LoadedMusic loaded) {
+    if (loaded.key != ui.hold_music.request)
+        return;
+    ui.hold_music.loading = false;
+    sosip::Settings &s = ui.settings.settings;
+    if (loaded.music) {
+        if (!loaded.copy_error.empty())
+            add_log(ui, "Hold music is used where it lies, it could not be copied: " + loaded.copy_error);
+        const std::string file = sosip::path_to_utf8(loaded.path);
+        if (ui.hold_music.choosing) {
+            ui.hold_music.error.clear();
+            s.hold_music = true;
+            s.hold_music_file = file;
+            save_settings(ui);
+            add_log(ui, "Hold music: " + file);
+        } else if (loaded.path != loaded.source) {
+            s.hold_music_file = file; // chosen before files were copied
+            save_settings(ui);
+        }
+        if (ui.hold_music.listening)
+            (void)listen(ui, false);
+        ui.hold_music.music = std::move(loaded.music);
+        send_hold_music(ui);
+        return;
+    }
+    ui.hold_music.error = sosip::path_to_utf8(loaded.source.filename()) + ": " + loaded.error;
+    add_log(ui, "Hold music cannot be used: " + ui.hold_music.error);
+    if (ui.hold_music.choosing) {
+        if (!ui.hold_music.music) // chosen before the old one was read
+            apply_hold_music(ui);
+        return; // the old one goes on
+    }
+    const auto built_in = built_in_music();
+    if (loaded.source != built_in) // the choice is kept: the file may be back next time
+        load_hold_music(ui, built_in, false, false);
+}
+
+std::string pick_hold_music(UiState &ui) {
+    if (ui.dialog_open)
+        return "a dialog is already open";
+    const wchar_t *home = _wgetenv(L"USERPROFILE");
+    const auto from = std::filesystem::path(home ? home : L"C:") / "Music";
+    const std::string why = shell(ui, sosip::ShellJob::PickMusic, sosip::path_to_utf8(from));
+    ui.dialog_open = why.empty();
+    return why;
 }
 
 void send_call_sounds(UiState &ui) {
@@ -473,26 +648,14 @@ std::string toggle(UiState &ui, const std::string &name) {
                                                      : "Auto answer off");
         return {};
     }
-    if (name == "conf")
-        return "conference calls need several calls at once; sosip handles one call at a time "
-               "(call_max_calls 1)";
     if (name == "rec") {
-        auto command = make_command(sosip::EngineCommandType::Record);
-        if (ui.recording) {
-            command.flag = false;
-        } else {
-            if (ui.call.state() != sosip::CallState::Connected)
-                return "recording needs a connected call";
-            const std::string dir = recordings_dir();
-            if (dir.empty())
-                return "APPDATA is not set: no folder for recordings";
-            command.flag = true;
-            command.text =
-                sosip::path_to_utf8(sosip::path_from_utf8(dir) /
-                                    sosip::recording_file_name(
-                                        now_seconds(),
-                                        sosip::dial_string_for(ui.call.peer_uri(), account_server(ui))));
+        // In a call it is about this call only, else about the calls to come.
+        if (ui.call.state() != sosip::CallState::Connected) {
+            set_auto_record(ui, !ui.settings.settings.auto_record);
+            return {};
         }
+        auto command = make_command(sosip::EngineCommandType::Record);
+        command.flag = !ui.recording;
         return send(ui, std::move(command)) ? std::string() : std::string(kEngineDown);
     }
     return "unknown toggle: " + name;
@@ -1693,6 +1856,9 @@ void refresh_mcp(UiState &ui) {
 
 constexpr const char *kMenuClearLabel = "Clear history";
 constexpr const char *kMenuClearConfirm = "Click again to clear all";
+constexpr const char *kMenuDeleteRecLabel = "Delete recording";
+constexpr const char *kMenuDeleteRecConfirm = "Click again to delete";
+constexpr const char *kCallGone = "the call is no longer in the history";
 
 const sosip::HistoryEntry *history_entry(UiState &ui, std::uint64_t key) {
     const int i = ui.history.find(key);
@@ -1756,6 +1922,7 @@ void set_history_selected(UiState &ui, std::uint64_t key) {
 void close_history_menu(UiState &ui) {
     ui.history_menu_key = 0;
     ui.history_menu_clear_armed = false;
+    ui.history_menu_rec_armed = false;
     set_display(ui, kIdHistoryMenu, false);
 }
 
@@ -1781,6 +1948,16 @@ void open_history_menu(UiState &ui, std::uint64_t key, float x, float y) {
     set_class(ui, kIdMenuClear, "armed", false);
     // A number already in the address book opens its card for editing.
     set_text(ui, kIdMenuAddContact, entry_contact(ui, *e) ? "Edit contact" : "Add to contacts");
+    ui.history_menu_rec_armed = false;
+    std::error_code ec;
+    const bool there = !e->recording.empty() && std::filesystem::exists(sosip::path_from_utf8(e->recording), ec);
+    for (const char *id : {kIdMenuRecSep, kIdMenuPlay, kIdMenuShowRec, kIdMenuDeleteRec})
+        set_class(ui, id, "hidden", e->recording.empty());
+    set_text(ui, kIdMenuPlay, there ? "Play recording" : "Recording not found");
+    set_class(ui, kIdMenuPlay, "disabled", !there);
+    set_class(ui, kIdMenuShowRec, "disabled", !there);
+    set_text(ui, kIdMenuDeleteRec, there ? kMenuDeleteRecLabel : "Forget recording");
+    set_class(ui, kIdMenuDeleteRec, "armed", false);
     place_history_menu(ui);
     set_display(ui, kIdHistoryMenu, true);
 }
@@ -1788,7 +1965,7 @@ void open_history_menu(UiState &ui, std::uint64_t key, float x, float y) {
 std::string history_select(UiState &ui, std::uint64_t key) {
     const sosip::HistoryEntry *e = history_entry(ui, key);
     if (!e)
-        return "the call is no longer in the history";
+        return kCallGone;
     set_history_selected(ui, key);
     put_in_dialer(ui, e->number);
     return {};
@@ -1797,14 +1974,14 @@ std::string history_select(UiState &ui, std::uint64_t key) {
 std::string history_call(UiState &ui, std::uint64_t key) {
     const sosip::HistoryEntry *e = history_entry(ui, key);
     if (!e)
-        return "the call is no longer in the history";
+        return kCallGone;
     set_history_selected(ui, key);
     return call_number(ui, e->number);
 }
 
 std::string history_copy(UiState &ui, std::uint64_t key) {
     const sosip::HistoryEntry *e = history_entry(ui, key);
-    return e ? copy_number(ui, e->number) : "the call is no longer in the history";
+    return e ? copy_number(ui, e->number) : kCallGone;
 }
 
 // "Add to contacts": the card, filled from the call; the existing contact's
@@ -1812,7 +1989,7 @@ std::string history_copy(UiState &ui, std::uint64_t key) {
 std::string history_add_contact(UiState &ui, std::uint64_t key) {
     const sosip::HistoryEntry *e = history_entry(ui, key);
     if (!e)
-        return "the call is no longer in the history";
+        return kCallGone;
     if (const sosip::Contact *c = entry_contact(ui, *e)) {
         open_card(ui, c->key, *c);
         return {};
@@ -1821,6 +1998,26 @@ std::string history_add_contact(UiState &ui, std::uint64_t key) {
     prefill.name = e->name;
     prefill.number = e->number;
     open_card(ui, 0, prefill);
+    return {};
+}
+
+// job: PlayFile, ShowFile or RecycleFile. A file that is already gone can
+// still be "deleted": the call then forgets it.
+std::string history_recording(UiState &ui, std::uint64_t key, sosip::ShellJob job) {
+    const sosip::HistoryEntry *e = history_entry(ui, key);
+    if (!e)
+        return kCallGone;
+    if (e->recording.empty())
+        return "this call was not recorded";
+    std::error_code ec;
+    if (std::filesystem::exists(sosip::path_from_utf8(e->recording), ec))
+        return shell(ui, job, e->recording, key);
+    if (job != sosip::ShellJob::RecycleFile)
+        return "the recording is no longer at " + e->recording;
+    std::string error;
+    if (!ui.history.drop_recording(key, error))
+        return error;
+    ui.history_dirty = true;
     return {};
 }
 
@@ -1860,6 +2057,17 @@ void history_menu_item(UiState &ui, const std::string &id) {
         set_class(ui, kIdMenuClear, "armed", true);
         return;
     }
+    if (const sosip::HistoryEntry *e = history_entry(ui, key); id == kIdMenuPlay || id == kIdMenuShowRec) {
+        std::error_code ec;
+        if (!e || !std::filesystem::exists(sosip::path_from_utf8(e->recording), ec))
+            return; // shown as disabled
+    }
+    if (id == kIdMenuDeleteRec && !ui.history_menu_rec_armed) {
+        ui.history_menu_rec_armed = true;
+        set_text(ui, kIdMenuDeleteRec, kMenuDeleteRecConfirm);
+        set_class(ui, kIdMenuDeleteRec, "armed", true);
+        return;
+    }
     close_history_menu(ui);
     if (id == kIdMenuCall)
         show_action_error(ui, "call", history_call(ui, key));
@@ -1867,6 +2075,12 @@ void history_menu_item(UiState &ui, const std::string &id) {
         show_action_error(ui, "copy the number", history_copy(ui, key));
     else if (id == kIdMenuAddContact)
         show_action_error(ui, "add the contact", history_add_contact(ui, key));
+    else if (id == kIdMenuPlay)
+        show_action_error(ui, "play the recording", history_recording(ui, key, sosip::ShellJob::PlayFile));
+    else if (id == kIdMenuShowRec)
+        show_action_error(ui, "show the recording", history_recording(ui, key, sosip::ShellJob::ShowFile));
+    else if (id == kIdMenuDeleteRec)
+        show_action_error(ui, "delete the recording", history_recording(ui, key, sosip::ShellJob::RecycleFile));
     else if (id == kIdMenuDelete)
         show_action_error(ui, "delete the call", history_delete(ui, key));
     else if (id == kIdMenuClear)
@@ -1907,7 +2121,8 @@ void rebuild_history(UiState &ui) {
                 "<div class=\"hist-icon\"></div>"
                 "<div class=\"hist-main\"><div class=\"hist-name\">" + escape_text(entry_title(ui, e)) +
                 "</div><div class=\"hist-number\">" + escape_text(entry_subtitle(ui, e)) +
-                "</div></div><div class=\"hist-meta\"><div class=\"hist-time\">" +
+                "</div></div>" + (e.recording.empty() ? "" : "<div class=\"hist-rec\"></div>") +
+                "<div class=\"hist-meta\"><div class=\"hist-time\">" +
                 escape_text(format_call_time(e.time)) + "</div><div class=\"hist-result " +
                 sosip::call_result_name(e.result) + "\">" + escape_text(entry_result_text(e)) +
                 "</div></div>");
@@ -1983,6 +2198,14 @@ struct UiListener : public Rml::EventListener {
             set_call_sounds(*ui, by_id(*ui, kIdCallSounds)->HasAttribute("checked"));
             return;
         }
+        if (type == kEventChange && id == kIdHoldMusic) {
+            set_hold_music(*ui, by_id(*ui, kIdHoldMusic)->HasAttribute("checked"));
+            return;
+        }
+        if (type == kEventChange && id == kIdAutoRecord) {
+            set_auto_record(*ui, by_id(*ui, kIdAutoRecord)->HasAttribute("checked"));
+            return;
+        }
         if (type == kEventChange && (id == kIdSpkVolume || id == kIdMicVolume)) {
             if (!ui->levels_syncing)
                 slider_changed(*ui, id == kIdSpkVolume ? sosip::DeviceKind::Player : sosip::DeviceKind::Source,
@@ -2024,10 +2247,23 @@ struct UiListener : public Rml::EventListener {
                 show_action_error(*ui, "add +", press_key(*ui, "plus"));
             else if (id == kIdKeyClear)
                 show_action_error(*ui, "clear", press_key(*ui, "clear"));
-            else if (id == kIdTogDnd || id == kIdTogAa || id == kIdTogConf || id == kIdTogRec)
+            else if (id == kIdTogDnd || id == kIdTogAa || id == kIdTogRec)
                 show_action_error(*ui, id == kIdTogDnd ? "toggle DND" : id == kIdTogAa ? "toggle auto answer"
-                                       : id == kIdTogConf ? "start a conference" : "record",
+                                                                                       : "record",
                                   toggle(*ui, id.substr(4)));
+            else if (id == kIdTogHold)
+                show_action_error(*ui, "hold", do_action(*ui, "hold"));
+            else if (id == kIdHoldMusicPlay)
+                show_action_error(*ui, "play the melody", listen(*ui, !ui->hold_music.listening));
+            else if (id == kIdHoldMusicReset)
+                reset_hold_music(*ui);
+            else if (id == kIdHoldMusicChange)
+                show_action_error(*ui, "choose the music", pick_hold_music(*ui));
+            else if (id == kIdRecFolderOpen)
+                show_action_error(*ui, "open the folder",
+                                  shell(*ui, sosip::ShellJob::OpenFolder, recordings_dir(*ui)));
+            else if (id == kIdRecFolderChange)
+                show_action_error(*ui, "choose a folder", pick_recordings_dir(*ui));
             else if (id == kIdSpkMute)
                 show_action_error(*ui, "mute the speaker", toggle_level_mute(*ui, sosip::DeviceKind::Player));
             else if (id == kIdMicMute)
@@ -2050,7 +2286,8 @@ struct UiListener : public Rml::EventListener {
                 set_input_value(*ui, kIdHistorySearch, "");
                 set_history_query(*ui, "");
             } else if (id == kIdMenuCall || id == kIdMenuCopy || id == kIdMenuAddContact ||
-                       id == kIdMenuDelete || id == kIdMenuClear)
+                       id == kIdMenuDelete || id == kIdMenuClear || id == kIdMenuPlay ||
+                       id == kIdMenuShowRec || id == kIdMenuDeleteRec)
                 history_menu_item(*ui, id);
             else if (id == kIdContactSearchClear) {
                 set_input_value(*ui, kIdContactSearch, "");
@@ -2287,6 +2524,8 @@ void bridge_handle_engine_event(UiState &ui, sosip::EngineEventMessage *message)
         command.flag = ui.settings.settings.dnd;
         (void)send(ui, std::move(command));
         send_call_sounds(ui);
+        send_recording(ui);
+        apply_hold_music(ui);
         if (ui.settings.settings.dnd)
             add_log(ui, "Do not disturb is on: incoming calls are refused (480)");
         break;
@@ -2300,6 +2539,8 @@ void bridge_handle_engine_event(UiState &ui, sosip::EngineEventMessage *message)
             ui.registered = false;
             ui.registering = false;
             ui.call.reset();
+            ui.recording = false;
+            ui.hold_music.listening = false;
             record_call(ui, ui.recorder.failed(label, now_seconds()));
         }
         break;
@@ -2397,13 +2638,27 @@ void bridge_handle_engine_event(UiState &ui, sosip::EngineEventMessage *message)
     }
     case sosip::EngineEventType::RecordingChanged:
         ui.recording = e.recording;
-        if (e.recording) {
-            add_log(ui, "Recording: " + e.text);
+        add_log(ui, e.text);
+        break;
+    case sosip::EngineEventType::RecordingSaved:
+        ui.recording = false;
+        ui.recorder.recorded(e.text);
+        if (e.text.empty()) {
+            add_log(ui, "Nothing was recorded: the call had no sound");
         } else {
             char seconds[32];
             std::snprintf(seconds, sizeof(seconds), "%.1f", e.seconds);
             add_log(ui, "Recording saved: " + e.text + " (" + seconds + " s)");
         }
+        break;
+    case sosip::EngineEventType::HoldChanged:
+        ui.call.set_held(e.on_hold);
+        add_log(ui, e.on_hold ? "On hold" : "The call goes on");
+        break;
+    case sosip::EngineEventType::ListenChanged:
+        ui.hold_music.listening = e.listening;
+        if (!e.text.empty())
+            add_log(ui, "Cannot play the melody: " + e.text);
         break;
     case sosip::EngineEventType::DeviceList: {
         ui.sources.clear();
@@ -2416,6 +2671,97 @@ void bridge_handle_engine_event(UiState &ui, sosip::EngineEventMessage *message)
     }
     }
     delete message;
+}
+
+namespace {
+
+void show_switch(UiState &ui, const char *id, bool on) {
+    auto *el = by_id(ui, id);
+    if (!el || el->HasAttribute("checked") == on)
+        return;
+    if (on)
+        el->SetAttribute("checked", "");
+    else
+        el->RemoveAttribute("checked");
+}
+
+} // namespace
+
+void bridge_shell_tick(UiState &ui) {
+    sosip::ShellResult r;
+    while (sosip::shell_take(r)) {
+        if (r.job == sosip::ShellJob::PickFolder || r.job == sosip::ShellJob::PickMusic) {
+            ui.dialog_open = false;
+            if (!r.error.empty() || r.cancelled) {
+                // nothing chosen
+            } else if (r.job == sosip::ShellJob::PickFolder) {
+                set_recordings_dir(ui, sosip::path_to_utf8(r.path));
+            } else {
+                load_hold_music(ui, r.path, true, true);
+            }
+        }
+        const std::string path = sosip::path_to_utf8(r.path);
+        if (!r.error.empty()) {
+            add_log(ui, "Cannot do it with " + path + ": " + r.error);
+        } else if (r.job == sosip::ShellJob::RecycleFile) {
+            add_log(ui, "Recording moved to the Recycle Bin: " + path);
+            if (std::string error; ui.history.find(r.key) >= 0 && !ui.history.drop_recording(r.key, error))
+                add_log(ui, "Call history not saved: " + error);
+            ui.history_dirty = true;
+        }
+    }
+    if (ui.hold_music.listening && !IsWindowVisible(ui.hwnd)) // gone to the tray: no Stop to press
+        (void)listen(ui, false);
+    sosip::LoadedMusic loaded;
+    while (sosip::music_take(loaded))
+        hold_music_loaded(ui, std::move(loaded));
+}
+
+// \\host\share. The control channel may not name one: the calls, or the sign-in
+// of this Windows user, would go to another machine without a word. The
+// dialogs in the window may.
+static bool network_path(const std::filesystem::path &path) {
+    const std::wstring root = std::filesystem::path(path).make_preferred().root_name().wstring();
+    return root.starts_with(L"\\\\");
+}
+
+std::string bridge_listen(UiState &ui, bool on) { return listen(ui, on); }
+
+std::string bridge_hold_music(UiState &ui, int enabled, const std::string *file) {
+    if (file && !file->empty()) {
+        const auto path = sosip::path_from_utf8(*file);
+        std::error_code ec;
+        if (network_path(path))
+            return "a network path can only be chosen in the window";
+        if (!path.is_absolute() || !sosip::is_music_file(path) || !std::filesystem::is_regular_file(path, ec))
+            return "it must be the full path of a .mp3, .wav, .m4a, .wma, .flac or .aac file";
+        if (enabled >= 0)
+            set_hold_music(ui, enabled != 0);
+        load_hold_music(ui, path, true, true); // switches the music on
+        return {};
+    }
+    if (file)
+        reset_hold_music(ui);
+    if (enabled >= 0)
+        set_hold_music(ui, enabled != 0);
+    return {};
+}
+
+std::string bridge_recording_settings(UiState &ui, int enabled, const std::string *folder) {
+    if (folder) {
+        const auto path = sosip::path_from_utf8(*folder);
+        std::error_code ec;
+        if (network_path(path))
+            return "a network path can only be chosen in the window";
+        if (!folder->empty() && !path.is_absolute())
+            return "the folder must be a full path";
+        if (!folder->empty() && !std::filesystem::is_directory(path, ec))
+            return "there is no such folder";
+        set_recordings_dir(ui, *folder);
+    }
+    if (enabled >= 0)
+        set_auto_record(ui, enabled != 0);
+    return {};
 }
 
 void bridge_refresh(UiState &ui) {
@@ -2513,14 +2859,14 @@ void bridge_refresh(UiState &ui) {
         break;
     case sosip::CallState::Connected:
         // The time first: a long address is cut at its end.
-        status = "Connected " + call_time(ui) + " - " + ui.call.peer_uri();
+        status = (ui.call.held() ? "On hold " : "Connected ") + call_time(ui) + " - " + ui.call.peer_uri();
         break;
     case sosip::CallState::Ending: status = "Ending call..."; break;
     case sosip::CallState::Failed: status = "Failed: " + ui.call.error(); break;
     }
     set_text(ui, kIdCallStatus, status);
-    set_one_class(ui, kIdCallDisplay, {"idle", "connecting", "ringing", "connected", "ending", "failed"},
-                  call_state_class(state));
+    set_one_class(ui, kIdCallDisplay, {"idle", "connecting", "ringing", "connected", "held", "ending", "failed"},
+                  ui.call.held() ? "held" : call_state_class(state));
 
     const bool incoming = state == sosip::CallState::IncomingRinging;
     const bool active = ui.call.outgoing() || state == sosip::CallState::Connected ||
@@ -2541,7 +2887,10 @@ void bridge_refresh(UiState &ui) {
     set_class(ui, kIdTogDnd, "on", ui.settings.settings.dnd);
     set_class(ui, kIdTogAa, "on", ui.settings.settings.auto_answer);
     set_class(ui, kIdTogRec, "on", ui.recording);
-    set_class(ui, kIdTogRec, "disabled", !ui.recording && state != sosip::CallState::Connected);
+    set_class(ui, kIdTogRec, "armed",
+              ui.settings.settings.auto_record && !ui.recording && state != sosip::CallState::Connected);
+    set_class(ui, kIdTogHold, "on", ui.call.held());
+    set_class(ui, kIdTogHold, "disabled", !ui.call.can_hold());
     apply_pending_level(ui, sosip::DeviceKind::Player, false);
     apply_pending_level(ui, sosip::DeviceKind::Source, false);
     if (ui.active_tab == Tab::Phone && !level_drag_active(ui) &&
@@ -2553,12 +2902,20 @@ void bridge_refresh(UiState &ui) {
     if (ui.account_menu_index >= 0)
         place_account_menu(ui);
     set_text(ui, kIdDevicesLabel, account ? "Devices for " + account_label(*account) : "Audio devices");
-    if (auto *el = by_id(ui, kIdCallSounds); el && el->HasAttribute("checked") != ui.settings.settings.call_sounds) {
-        if (ui.settings.settings.call_sounds)
-            el->SetAttribute("checked", "");
-        else
-            el->RemoveAttribute("checked");
-    }
+    show_switch(ui, kIdCallSounds, ui.settings.settings.call_sounds);
+    show_switch(ui, kIdAutoRecord, ui.settings.settings.auto_record);
+    set_text(ui, kIdRecFolder, recordings_dir(ui));
+    const std::string &music = ui.settings.settings.hold_music_file;
+    show_switch(ui, kIdHoldMusic, ui.settings.settings.hold_music);
+    set_text(ui, kIdHoldMusicName, ui.hold_music.loading         ? "Reading the file..."
+                                   : !ui.hold_music.error.empty() ? ui.hold_music.error
+                                   : music.empty() ? "Built-in"
+                                                   : sosip::path_to_utf8(sosip::path_from_utf8(music).filename()));
+    set_class(ui, kIdHoldMusicName, "error", !ui.hold_music.loading && !ui.hold_music.error.empty());
+    set_text(ui, kIdHoldMusicPlay, ui.hold_music.listening ? "Stop" : "Listen");
+    set_class(ui, kIdHoldMusicPlay, "on", ui.hold_music.listening);
+    set_class(ui, kIdHoldMusicPlay, "disabled", !ui.call.idle() || !ui.hold_music.music);
+    set_class(ui, kIdHoldMusicReset, "hidden", music.empty());
     refresh_mcp(ui);
     set_class(ui, kIdDevicesHint, "shown", !account);
     // The row says Microphone / Speaker: the chooser shows just the device.
@@ -2607,7 +2964,9 @@ void attach_listeners(UiState &ui) {
                          kIdTransportTcp, kIdAccountNew, kIdACardOk, kIdACardCancel, kIdAMenuUse,
                          kIdAMenuEdit, kIdAMenuDelete, kIdClearLogs,
                          kIdHistorySearchClear, kIdMenuCall, kIdMenuCopy, kIdMenuAddContact,
-                         kIdMenuDelete, kIdMenuClear, kIdContactSearchClear, kIdContactNew,
+                         kIdMenuDelete, kIdMenuClear, kIdMenuPlay, kIdMenuShowRec, kIdMenuDeleteRec,
+                         kIdRecFolderOpen, kIdRecFolderChange, kIdHoldMusicPlay, kIdHoldMusicReset,
+                         kIdHoldMusicChange, kIdContactSearchClear, kIdContactNew,
                          kIdCMenuCall, kIdCMenuCopy, kIdCMenuEdit, kIdCMenuDelete, kIdCardOk,
                          kIdCardCancel, kIdMcpRestart, kIdMcpTokenShow, kIdMcpTokenCopy,
                          kIdMcpTokenNew, kIdMcpCopyConfig, kIdMcpAddressCopy};
@@ -2618,11 +2977,11 @@ void attach_listeners(UiState &ui) {
         if (auto *el = by_id(ui, dial_id(i)))
             el->AddEventListener(kEventClick, ui.listener);
     }
-    for (const char *id : {kIdKeyDel, kIdKeyPlus, kIdKeyClear, kIdTogDnd, kIdTogAa, kIdTogConf,
+    for (const char *id : {kIdKeyDel, kIdKeyPlus, kIdKeyClear, kIdTogDnd, kIdTogAa, kIdTogHold,
                            kIdTogRec, kIdSpkMute, kIdMicMute})
         if (auto *el = by_id(ui, id))
             el->AddEventListener(kEventClick, ui.listener);
-    for (const char *id : {kIdSpkVolume, kIdMicVolume, kIdCallSounds, kIdMcpEnabled, kIdMcpRequireToken})
+    for (const char *id : {kIdSpkVolume, kIdMicVolume, kIdCallSounds, kIdAutoRecord, kIdHoldMusic, kIdMcpEnabled, kIdMcpRequireToken})
         if (auto *el = by_id(ui, id))
             el->AddEventListener(kEventChange, ui.listener);
     if (auto *el = by_id(ui, kIdMcpPort))
@@ -2688,6 +3047,7 @@ bool bridge_init(UiState &ui) {
         return false;
     }
     set_text(ui, "app_version", "sosip " SOSIP_VERSION_LINE);
+    set_text(ui, "status_version", "v" SOSIP_VERSION);
     ui.doc->Show();
     auto *ui_listener = new UiListener();
     ui_listener->ui = &ui;
@@ -2765,7 +3125,16 @@ std::string bridge_status_json(UiState &ui) {
     out += "\"card_open\":" + std::string(ui.card_open ? "true" : "false") + ",";
     out += "\"dnd\":" + std::string(ui.settings.settings.dnd ? "true" : "false") + ",";
     out += "\"auto_answer\":" + std::string(ui.settings.settings.auto_answer ? "true" : "false") + ",";
+    out += "\"on_hold\":" + std::string(ui.call.held() ? "true" : "false") + ",";
     out += "\"recording\":" + std::string(ui.recording ? "true" : "false") + ",";
+    out += "\"auto_record\":" + std::string(ui.settings.settings.auto_record ? "true" : "false") + ",";
+    out += "\"recordings_dir\":" + quote(recordings_dir(ui)) + ",";
+    out += "\"hold_music\":{\"enabled\":" + std::string(ui.settings.settings.hold_music ? "true" : "false") +
+           ",\"file\":" + quote(ui.settings.settings.hold_music_file) +
+           ",\"ready\":" + (ui.hold_music.ready ? "true" : "false") +
+           ",\"listening\":" + (ui.hold_music.listening ? "true" : "false") +
+           ",\"loading\":" + (ui.hold_music.loading ? "true" : "false") +
+           ",\"error\":" + quote(ui.hold_music.error) + "},";
     const auto level_json = [](const char *name, const UiState::LevelView &v) {
         return std::string("\"") + name + "\":{\"available\":" + (v.available ? "true" : "false") +
                ",\"percent\":" + std::to_string(v.percent) + ",\"muted\":" + (v.muted ? "true" : "false") +
@@ -2836,7 +3205,7 @@ std::string bridge_history_json(UiState &ui) {
                ",\"time_text\":" + quote(format_call_time(e->time)) +
                ",\"duration\":" + std::to_string(e->duration) +
                ",\"result\":" + quote(sosip::call_result_name(e->result)) +
-               ",\"error\":" + quote(e->error) + "}";
+               ",\"error\":" + quote(e->error) + ",\"recording\":" + quote(e->recording) + "}";
     }
     out += "]}";
     return out;
@@ -2866,9 +3235,16 @@ std::string bridge_history_action(UiState &ui, int index, const std::string &act
         return {};
     }
     if (action != "double_click" && action != "call" && action != "copy" && action != "delete" &&
-        action != "add_contact")
+        action != "add_contact" && action != "play" && action != "show_recording" &&
+        action != "delete_recording")
         return "unknown history action: " + action;
     close_history_menu(ui);
+    if (action == "play")
+        return history_recording(ui, key, sosip::ShellJob::PlayFile);
+    if (action == "show_recording")
+        return history_recording(ui, key, sosip::ShellJob::ShowFile);
+    if (action == "delete_recording")
+        return history_recording(ui, key, sosip::ShellJob::RecycleFile);
     if (action == "add_contact")
         return history_add_contact(ui, key);
     if (action == "double_click" || action == "call")

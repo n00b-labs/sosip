@@ -32,7 +32,9 @@ std::string wav_header(std::uint32_t sample_rate, std::uint16_t channels, std::u
 // Pairs two mono streams into interleaved stereo frames (left, right).
 // Samples are paired as they arrive; when one side falls behind the other
 // by more than max_lag samples (no RTP from the peer, a stalled device),
-// the missing side is filled with silence so the file keeps time.
+// the missing side is filled with silence so the file keeps time. A side that
+// comes back after such a gap goes on at the present moment: it is not paired
+// with what the other side said during the gap.
 class StereoMixer {
 public:
     explicit StereoMixer(std::size_t max_lag) : max_lag_(max_lag) {}
@@ -46,6 +48,8 @@ public:
 
 private:
     std::vector<std::int16_t> pair_available(bool pad);
+    void push(std::deque<std::int16_t> &side, const std::deque<std::int16_t> &other,
+              const std::int16_t *samples, std::size_t count);
 
     std::size_t max_lag_;
     std::deque<std::int16_t> left_;

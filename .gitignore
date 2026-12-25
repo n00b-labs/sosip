@@ -17,6 +17,7 @@ CMakeUserPresets.json
 *.pdb
 *.dmp
 *.wav
+!/assets/ui/hold_music.wav
 recordings/
 /accounts.json
 /control.json

@@ -77,6 +77,7 @@ add_library(sosip_core
     src/core/call_state.cpp
     src/core/call_tones.cpp
     src/core/history.cpp
+    src/core/hold_music.cpp
     src/core/recording.cpp
     src/mcp/protocol.cpp
     src/support/errors.cpp
@@ -103,7 +104,7 @@ if(WIN32)
     set(SOSIP_RC "${CMAKE_CURRENT_SOURCE_DIR}/src/sosip.rc")
     set_source_files_properties("${SOSIP_RC}" PROPERTIES OBJECT_DEPENDS "${SOSIP_VERSION_H}")
 endif()
-add_executable(sosip src/main.cpp src/headless.cpp src/register.cpp src/call.cpp src/account_cli.cpp src/audio/devices.cpp src/audio/volume.cpp
+add_executable(sosip src/main.cpp src/headless.cpp src/register.cpp src/call.cpp src/account_cli.cpp src/audio/devices.cpp src/audio/music_file.cpp src/audio/volume.cpp
     src/sip/engine.cpp
     src/sip/call_recorder.cpp
     src/sip/runtime.cpp
@@ -113,6 +114,7 @@ add_executable(sosip src/main.cpp src/headless.cpp src/register.cpp src/call.cpp
     src/ui/control.cpp
     src/ui/http_util.cpp
     src/ui/mcp_server.cpp
+    src/ui/shell.cpp
     src/ui/tray.cpp
     ${SOSIP_RC})
 add_dependencies(sosip sosip_version)
@@ -131,6 +133,12 @@ if(WIN32)
     target_link_libraries(sosip PRIVATE RmlUi::RmlUi rmlui_backend d3d11 dxgi d3dcompiler)
 endif()
 
+if(MSVC)
+    # The N editions of Windows have no Media Foundation: only hold music
+    # needs it (src/audio/music_file.cpp).
+    target_link_options(sosip PRIVATE /DELAYLOAD:mfplat.dll /DELAYLOAD:mfreadwrite.dll)
+endif()
+
 add_executable(sosip_tests tests/unit/config_tests.cpp)
 target_link_libraries(sosip_tests PRIVATE sosip_core)
 
@@ -138,6 +146,7 @@ if(WIN32)
     # Windows libraries baresip/re/OpenSSL link against (as in baresip's
     # own CMakeLists.txt and the baresip.exe link line).
     target_link_libraries(sosip PRIVATE
-        winmm gdi32 crypt32 strmiids ole32 oleaut32 propsys
+        winmm gdi32 crypt32 strmiids ole32 oleaut32 propsys shell32
+        mfplat mfreadwrite mfuuid delayimp
         ws2_32 wsock32 iphlpapi qwave dbghelp advapi32)
 endif()

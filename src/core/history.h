@@ -33,6 +33,7 @@ struct HistoryEntry {
     int duration = 0;          // seconds connected; 0 when never connected
     CallResult result = CallResult::Answered;
     std::string error;         // "Busy: 486 Busy Here" for a failed call, else empty
+    std::string recording;     // full path of the call's WAV file; empty = not recorded
 };
 
 const char *call_kind_name(CallKind kind);       // "in", "out", "missed"
@@ -66,6 +67,8 @@ public:
     void begin(bool incoming, const std::string &number, const std::string &uri,
                const std::string &name, long long now);
     void connected(const std::string &uri, const std::string &name, long long now);
+    // The call's recording is finished: it goes into the entry.
+    void recorded(const std::string &file);
     // CallClosed. local: hung up or rejected here. error: the mapped
     // reason when the peer or network ended it, else empty.
     std::optional<HistoryEntry> closed(bool local, const std::string &error, long long now);

@@ -92,8 +92,8 @@
         <div class="toggles">
           <button id="tog_dnd">DND</button>
           <button id="tog_aa">AA</button>
-          <button id="tog_conf" class="disabled">CONF</button>
-          <button id="tog_rec" class="disabled">REC</button>
+          <button id="tog_hold" class="disabled">HOLD</button>
+          <button id="tog_rec">REC</button>
         </div>
       </div>
     </div>
@@ -182,6 +182,37 @@
         </div>
         <div id="form_error"></div>
 
+        <div class="sec in">
+          <span class="sec-label">Call recording</span><div class="sec-rule"></div>
+          <button id="rec_folder_open" class="small-btn">Open folder</button>
+        </div>
+        <div class="set-group">
+          <div class="set-row">
+            <label class="set-text" for="auto_record"><span class="set-label">Record every call</span><span class="set-hint">Starts by itself when the call is answered</span></label>
+            <input id="auto_record" class="switch" type="checkbox"/>
+          </div>
+          <div class="set-row">
+            <div class="set-text"><span class="set-label">Folder</span><span id="rec_folder" class="set-hint"></span></div>
+            <button id="rec_folder_change" class="small-btn">Change</button>
+          </div>
+        </div>
+
+        <div class="sec in">
+          <span class="sec-label">On hold</span><div class="sec-rule"></div>
+        </div>
+        <div class="set-group">
+          <div class="set-row">
+            <label class="set-text" for="hold_music"><span class="set-label">Play music</span><span class="set-hint">For the other side, while HOLD is pressed</span></label>
+            <input id="hold_music" class="switch" type="checkbox"/>
+          </div>
+          <div class="set-row">
+            <div class="set-text"><span class="set-label">Melody</span><span id="hold_music_name" class="set-hint">Built-in</span></div>
+            <button id="hold_music_play" class="small-btn">Listen</button>
+            <button id="hold_music_reset" class="small-btn hidden">Built-in</button>
+            <button id="hold_music_change" class="small-btn">Change</button>
+          </div>
+        </div>
+
         <div class="sec out">
           <span class="sec-label">MCP server (AI agents)</span><div class="sec-rule"></div>
           <button id="mcp_restart" class="small-btn">Restart</button>
@@ -240,7 +271,7 @@
       <div id="status_text">No account</div>
     </div>
     <div id="status_detail"></div>
-    <div class="sb-brand">sosip</div>
+    <div id="status_version" class="sb-brand"></div>
   </div>
 </div>
 
@@ -250,6 +281,10 @@
   <div id="menu_call" class="menu-item">Call</div>
   <div id="menu_copy" class="menu-item">Copy number</div>
   <div id="menu_add_contact" class="menu-item">Add to contacts</div>
+  <div id="menu_rec_sep" class="menu-sep"></div>
+  <div id="menu_play" class="menu-item">Play recording</div>
+  <div id="menu_show_rec" class="menu-item">Show in folder</div>
+  <div id="menu_delete_rec" class="menu-item danger">Delete recording</div>
   <div class="menu-sep"></div>
   <div id="menu_delete" class="menu-item">Delete</div>
   <div id="menu_clear" class="menu-item danger">Clear history</div>

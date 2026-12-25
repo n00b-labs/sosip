@@ -14,9 +14,9 @@ What it does not do:
 - no encryption: neither TLS for SIP nor SRTP for the sound;
 - no STUN, TURN or ICE;
 - only the G.711 codecs (PCMA, PCMU);
-- no conference calls: the CONF button is there, but switched off.
+- no conference calls.
 
-Accounts, contacts, history, recordings and the log are in %APPDATA%\sosip. To remove sosip, delete this folder and
+Accounts, contacts, history, recordings, hold music and the log are in %APPDATA%\sosip. To remove sosip, delete this folder and
 that one.
 
 Command line: sosip --version, sosip --list-devices, sosip --account list.

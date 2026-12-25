@@ -45,6 +45,8 @@ public:
     bool add(HistoryEntry entry, std::string &error);
     // remove() and clear() save; on a failed save the list is restored.
     bool remove(std::uint64_t key, std::string &error);
+    // Forget the entry's recording (the file itself is not touched) and save.
+    bool drop_recording(std::uint64_t key, std::string &error);
     // Removes every entry, unreadable ones too.
     bool clear(std::string &error);
     // Index of the entry with this key, or -1.

@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include "audio/devices.h"
+#include "core/hold_music.h"
 #include "support/errors.h"
 
 #include <deque>
@@ -33,7 +34,13 @@ enum class EngineEventType {
     DeviceList,         // devices
     Notice,             // text: log only, changes no state
     IncomingRefused,    // peer_uri / peer_name / text: refused before a call existed (DND)
-    RecordingChanged,   // recording; text: the file; seconds: its length when it stopped
+    // recording: sound is being written now. text: why it changed, for the log.
+    RecordingChanged,
+    // The call's file is finished. text: the file, empty when no sound came;
+    // seconds: its length. Sent before CallClosed.
+    RecordingSaved,
+    HoldChanged,        // on_hold
+    ListenChanged,      // listening; text: why it could not start
 };
 
 struct EngineEvent {
@@ -50,7 +57,9 @@ struct EngineEvent {
     bool local = false; // CallClosed: hung up or rejected by this side
     bool from_server = false; // IncomingCall: sent by the server the account is registered with
     bool recording = false; // RecordingChanged: a recording is running now
-    double seconds = 0;     // RecordingChanged: length of the finished file
+    double seconds = 0;     // RecordingSaved
+    bool on_hold = false;   // HoldChanged: this side holds the call
+    bool listening = false; // ListenChanged: the hold music plays in the speaker
     std::vector<WasapiDevice> devices;
 };
 
@@ -66,7 +75,17 @@ enum class EngineCommandType {
     // flag: play ringing, connect and end signals. device_id: where, and also
     // where the server's own ringing goes; empty = the account's speaker.
     SetCallSounds,
-    Record, // flag on: record the connected call to text (a .wav path); off: stop
+    // flag: record every call from its answer. text: the folder, for every
+    // recording; fallback_dir: used when that one takes no file.
+    SetRecording,
+    Record, // the connected call. flag on: start or go on; off: pause
+    Hold,   // the connected call. flag on: hold; off: resume
+    // music: what a held call hears, from the next hold on. Null: SIP hold,
+    // where the server decides what the other side hears.
+    SetHoldMusic,
+    // music: played once where the call sounds go, as the other side would
+    // hear it. Null: stop. A call stops it too.
+    Listen,
     Quit
 };
 
@@ -74,11 +93,13 @@ struct EngineCommand {
     EngineCommandType type = EngineCommandType::Quit;
     std::string text;        // Call: URI. SelectAccount: account id.
     std::string device_id;   // SetDevice: empty = default. SetCallSounds
+    std::string fallback_dir; // SetRecording
+    HoldMusic music;          // SetHoldMusic, Listen
     DeviceKind kind = DeviceKind::Source;
     bool muted = false;      // Mute
     char digit = 0;          // Dtmf
     int scode = 0;           // Hangup: 0 = normal, 603 = reject
-    bool flag = false;       // SetDnd, SetCallSounds, Record
+    bool flag = false;       // SetDnd, SetCallSounds, SetRecording, Record, Hold
 };
 
 class ISipEngine {

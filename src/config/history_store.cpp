@@ -46,6 +46,7 @@ bool parse_entry(const json::Value &item, HistoryEntry &e, std::string &reason) 
     item.get_string("name", e.name);
     item.get_string("uri", e.uri);
     item.get_string("error", e.error);
+    item.get_string("recording", e.recording);
     return true;
 }
 
@@ -72,6 +73,8 @@ std::string HistoryStore::serialize(const std::vector<HistoryEntry> &entries,
                ",\"result\":" + quote(call_result_name(e.result));
         if (!e.error.empty())
             out += ",\"error\":" + quote(e.error);
+        if (!e.recording.empty())
+            out += ",\"recording\":" + quote(e.recording);
         out += '}';
     }
     for (const auto &raw : preserved) {
@@ -181,6 +184,21 @@ bool HistoryStore::remove(std::uint64_t key, std::string &error) {
     entries.erase(entries.begin() + index);
     if (!save(error)) {
         entries.insert(entries.begin() + index, std::move(backup));
+        return false;
+    }
+    return true;
+}
+
+bool HistoryStore::drop_recording(std::uint64_t key, std::string &error) {
+    const int index = find(key);
+    if (index < 0) {
+        error = "no such history entry";
+        return false;
+    }
+    std::string backup;
+    backup.swap(entries[static_cast<std::size_t>(index)].recording);
+    if (!save(error)) {
+        backup.swap(entries[static_cast<std::size_t>(index)].recording);
         return false;
     }
     return true;

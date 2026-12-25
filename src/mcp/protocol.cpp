@@ -181,7 +181,7 @@ Value tool_app_status(Backend &backend, const Value &, const ServerConfig &) {
         {"IncomingRinging", "press accept or reject"},
         {"Connecting", "wait; app_status again"},
         {"OutgoingRinging", "wait; app_status again"},
-        {"Connected", "press mute or hangup; dial keys send DTMF"},
+        {"Connected", "press mute, hold, rec or hangup; dial keys send DTMF"},
         {"Ending", "app_status again until Idle"},
         {"Failed", "read status_text and app_log"},
     };
@@ -198,7 +198,7 @@ Value tool_app_control(Backend &backend, const Value &args, const ServerConfig &
     static const char *const kDirect[] = {
         "set_tab", "set_number", "dial", "select_account", "clear_logs", "history_search",
         "history_action", "contacts_search", "contacts_action", "contact_card", "level",
-        "set_device", "account_action", "account_card", "mcp_settings", "mcp_restart"};
+        "set_device", "recording_settings", "hold_music", "account_action", "account_card", "mcp_settings", "mcp_restart"};
     const Value *changes_in = args.find("changes");
     Value changes = changes_in && changes_in->type == Value::Type::Object ? *changes_in : object();
     if (changes_in && changes_in->type != Value::Type::Object && changes_in->type != Value::Type::Null)
@@ -218,7 +218,7 @@ Value tool_app_control(Backend &backend, const Value &args, const ServerConfig &
         throw ToolError{"unknown action: " + action +
                         "\nFix: use set_tab, set_number, dial, press, select_account, clear_logs, "
                         "history_search, history_action, contacts_search, contacts_action, contact_card, "
-                        "level, set_device, account_action, account_card, mcp_settings or mcp_restart"};
+                        "level, set_device, recording_settings, hold_music, account_action, account_card, mcp_settings or mcp_restart"};
     }
     // The detail echoes the change, never a password; mcp_settings shows the
     // window's answer (the new settings, without the token).
@@ -500,7 +500,7 @@ constexpr int kUnsupportedVersion = -32022;
 
 constexpr const char *kInstructions =
     "sosip: a small Windows SIP softphone; this server runs inside its window. Tabs: phone (number, "
-    "dialpad, call controls, levels, DND/AA/REC), history, contacts, settings (accounts, audio devices, "
+    "dialpad, call controls, levels, DND/AA/HOLD/REC), history, contacts, settings (accounts, audio devices, "
     "this server) and logs.\n"
     "Work method: get_status first, and again whenever something fails. app_status for the window; "
     "app_control switches tabs, types numbers, presses keys and call buttons, as if by hand. "

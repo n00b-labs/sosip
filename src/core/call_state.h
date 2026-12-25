@@ -17,6 +17,7 @@ public:
     const std::string &peer_name() const { return peer_name_; }
     const std::string &error() const { return error_; }
     bool muted() const { return muted_; }
+    bool held() const { return held_; } // this side holds the call
 
     // Failed is a resting state like Idle: it only keeps the error text
     // on screen until clear_error() or the next call.
@@ -32,6 +33,7 @@ public:
     bool can_mute() const { return state_ == CallState::Connected; }
     bool can_accept() const { return state_ == CallState::IncomingRinging; }
     bool can_dtmf() const { return state_ == CallState::Connected; }
+    bool can_hold() const { return state_ == CallState::Connected; }
 
     void reset();
     void on_outgoing(const std::string &peer_uri, const std::string &peer_name);
@@ -44,6 +46,7 @@ public:
     // Failed -> Idle; does nothing in any other state.
     void clear_error();
     void set_muted(bool muted);
+    void set_held(bool held);
 
 private:
     CallState state_ = CallState::Idle;
@@ -51,6 +54,7 @@ private:
     std::string peer_name_;
     std::string error_;
     bool muted_ = false;
+    bool held_ = false;
 };
 
 } // namespace sosip

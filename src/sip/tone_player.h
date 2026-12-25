@@ -2,6 +2,7 @@
 
 #include "core/call_tones.h"
 
+#include <cstdint>
 #include <future>
 #include <memory>
 #include <string>
@@ -9,7 +10,7 @@
 
 namespace sosip {
 
-// Plays one call sound at a time through baresip's wasapi player. Used on
+// Plays one sound at a time (a call sound, the hold music in Settings) through baresip's wasapi player. Used on
 // the engine thread only, between baresip's start and its close.
 //
 // Not baresip's play_tone: that one closes the device on the calling thread
@@ -25,6 +26,8 @@ public:
     // Replaces what is playing. device: a wasapi id, empty = the default one.
     // Returns 0 or an error number.
     int start(Tone tone, bool repeat, const std::string &device);
+    // Mono samples.
+    int start(std::vector<std::int16_t> samples, std::uint32_t rate, bool repeat, const std::string &device);
     // Silent at once; the device is closed in the background.
     void stop();
     // True when a tone that does not repeat has been played to its end.

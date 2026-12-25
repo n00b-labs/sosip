@@ -260,8 +260,15 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
 
 // A second window would register the same account twice and fight for
 // control.json: bring the running one forward instead.
+// SOSIP_INSTANCE names a copy that may run beside it: tests with a profile of
+// their own.
 HANDLE claim_single_instance() {
-    HANDLE mutex = CreateMutexW(nullptr, FALSE, kInstanceMutex);
+    std::wstring name = kInstanceMutex;
+    wchar_t instance[64] = {};
+    const DWORD length = GetEnvironmentVariableW(L"SOSIP_INSTANCE", instance, 64);
+    if (length > 0 && length < 64)
+        name += L"-" + std::wstring(instance);
+    HANDLE mutex = CreateMutexW(nullptr, FALSE, name.c_str());
     if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
         CloseHandle(mutex);
         if (HWND other = FindWindowW(kWindowClass, nullptr))
@@ -445,6 +452,7 @@ int run_window() {
 
         control_process(ui);
         bridge_mcp_tick(ui);
+        bridge_shell_tick(ui);
         tray_tick(ui, hwnd);
 
         // Hidden in the tray: calls and commands go on, nothing is drawn.

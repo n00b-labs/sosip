@@ -69,12 +69,21 @@ std::string wav_header(std::uint32_t sample_rate, std::uint16_t channels, std::u
     return h;
 }
 
+void StereoMixer::push(std::deque<std::int16_t> &side, const std::deque<std::int16_t> &other,
+                       const std::int16_t *samples, std::size_t count) {
+    // Less than this is network jitter; more is a gap (see the header).
+    const std::size_t gap = max_lag_ * 3 / 5;
+    if (other.size() > side.size() + count + gap)
+        side.insert(side.end(), other.size() - side.size() - count, 0);
+    side.insert(side.end(), samples, samples + count);
+}
+
 void StereoMixer::push_left(const std::int16_t *samples, std::size_t count) {
-    left_.insert(left_.end(), samples, samples + count);
+    push(left_, right_, samples, count);
 }
 
 void StereoMixer::push_right(const std::int16_t *samples, std::size_t count) {
-    right_.insert(right_.end(), samples, samples + count);
+    push(right_, left_, samples, count);
 }
 
 std::vector<std::int16_t> StereoMixer::pair_available(bool pad) {

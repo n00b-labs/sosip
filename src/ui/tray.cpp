@@ -146,7 +146,7 @@ void show_menu(UiState &ui, HWND hwnd, int x, int y) {
     case kDnd: run(ui, "change do not disturb", bridge_press_action(ui, "dnd")); break;
     case kAutoAnswer: run(ui, "change auto answer", bridge_press_action(ui, "aa")); break;
     case kOnTop: toggle_on_top(ui, hwnd); break;
-    case kExit: DestroyWindow(hwnd); break;
+    case kExit: PostMessageW(hwnd, WM_APP_EXIT, 0, 0); break;
     default:
         run(ui, "switch accounts",
             bridge_account_action(ui, static_cast<int>(id - kAccountFirst), "use"));
@@ -202,6 +202,12 @@ bool tray_message(UiState &ui, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
         return true;
     }
     if (msg == WM_APP_EXIT) {
+        // A call that is still going on ends here and belongs in the history,
+        // so its last events are taken while there is a window to get them.
+        ui.engine.stop();
+        MSG last;
+        while (PeekMessageW(&last, hwnd, WM_APP_ENGINE_EVENT, WM_APP_ENGINE_EVENT, PM_REMOVE))
+            DispatchMessageW(&last);
         DestroyWindow(hwnd);
         return true;
     }

@@ -21,7 +21,12 @@ C++20, on [baresip](https://github.com/baresip/baresip) and [RmlUi](https://gith
 - Shows the call by colour and sound: blue while it is being sent, yellow with ringing, green with a short signal once
   the other side answers, red with short beeps when it fails. The sounds are switched off in "Settings".
 - Keeps a call history and an address book, both with search.
-- Records a call to a stereo WAV file: you on the left, the other side on the right.
+- Records calls to stereo WAV files, you on the left, the other side on the right: every call from its answer, or only
+  the ones where you press REC. A recorded call has a red dot in the history; its menu plays the file or shows it in its
+  folder.
+- Puts a call on hold: you do not hear each other, and the other side hears music. A melody is built in; "Settings"
+  takes your own file (MP3, WAV, M4A, WMA, FLAC or AAC, its first five minutes) or switches the music off, and then the
+  server decides what is heard.
 - Do not disturb, and auto answer for calls that come from your account's server.
 - Closing the window leaves it in the tray, so calls keep arriving.
 - Can be driven by an AI agent through MCP, from a server inside the window or a separate one.
@@ -31,7 +36,7 @@ C++20, on [baresip](https://github.com/baresip/baresip) and [RmlUi](https://gith
 - No encryption: neither TLS for SIP nor SRTP for the sound.
 - No STUN, TURN or ICE.
 - Only the G.711 codecs (PCMA, PCMU).
-- No conference calls: the CONF button is there, but switched off.
+- No conference calls.
 
 ## What it needs
 
@@ -73,7 +78,8 @@ Everything is in `%APPDATA%\sosip`:
 | `accounts.json` | the accounts; passwords are encrypted with Windows DPAPI for your Windows user |
 | `contacts.json`, `history.json` | the address book and the call history |
 | `settings.json` | the window's settings and the MCP server's port and token |
-| `recordings\` | the recorded calls |
+| `recordings\` | the recorded calls, about 2 MB a minute; another folder can be chosen in "Settings", best on this computer: a network drive that does not answer holds up the call |
+| `hold_music\` | copies of the music you chose for held calls, so the originals can go; sosip never deletes them |
 | `sosip.log` | the log |
 
 ## Version
@@ -135,6 +141,8 @@ the user name of your machine inside.
 ./tests/integration/loopback.ps1 -Audio ausine       # two copies call each other on 127.0.0.1
 ./tests/integration/register.ps1                     # registration against a fake server; needs Python
 python tests/integration/window_security.py          # hostile peers and clients against a real window; needs Python
+python tests/integration/window_recording.py         # recording and hold in a real window; needs Python
+python tests/integration/window_hold_music.py        # what the other side hears on hold; needs Python
 cd mcp; uv run pytest                                # the MCP server
 ```
 

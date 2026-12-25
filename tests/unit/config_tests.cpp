@@ -14,6 +14,7 @@
 #include "mcp/protocol.h"
 #include "config/store.h"
 #include "core/history.h"
+#include "core/hold_music.h"
 #include "support/errors.h"
 #include "support/json.h"
 #include "support/rotating_log.h"
@@ -23,6 +24,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <cstring>
@@ -326,6 +328,18 @@ int main() {
 
     // --- call state machine ---
     {
+        sosip::CallStateMachine held;
+        held.set_held(true);
+        const bool before = held.held() || held.can_hold();
+        held.on_outgoing("sip:a@h", "");
+        held.on_connected("sip:a@h", "");
+        held.set_held(true);
+        const bool during = held.held() && held.can_hold();
+        held.on_closed("");
+        held.on_outgoing("sip:b@h", "");
+        check(!before && during && !held.held(), "hold: only a connected call, and never the next one");
+    }
+    {
         using sosip::CallState;
         using sosip::CallStateMachine;
         CallStateMachine m;
@@ -573,6 +587,35 @@ int main() {
         auto lost = r.failed("engine stopped", 811);
         check(lost && lost->result == CallResult::Answered && lost->duration == 10,
               "recorder: failure after connect keeps answered + duration");
+    }
+
+    // --- history: the call's recording ---
+    {
+        sosip::CallRecorder rec;
+        rec.recorded("nobody.wav"); // no call: ignored
+        rec.begin(false, "100", "sip:100@h", "", 1000);
+        rec.connected("sip:100@h", "", 1005);
+        rec.recorded("recordings\\a.wav");
+        const auto first = rec.closed(true, "", 1010);
+        rec.begin(false, "101", "sip:101@h", "", 2000);
+        const auto second = rec.closed(true, "", 2001);
+        check(first && first->recording == "recordings\\a.wav" && second && second->recording.empty(),
+              "history: a recording belongs to its call only");
+
+        const auto path = std::filesystem::temp_directory_path() / "sosip_unit_history_rec.json";
+        std::error_code ec;
+        std::filesystem::remove(path, ec);
+        std::string err;
+        sosip::HistoryStore store(path);
+        const bool added = store.load(err) && store.add(*second, err) && store.add(*first, err);
+        sosip::HistoryStore loaded(path);
+        check(added && loaded.load(err) && loaded.entries.size() == 2 &&
+                  loaded.entries[0].recording == first->recording && loaded.entries[1].recording.empty(),
+              "history: the recording is stored with the call");
+        check(loaded.drop_recording(loaded.entries[0].key, err) && store.load(err) && store.entries.size() == 2 &&
+                  store.entries[0].recording.empty() && !loaded.drop_recording(999, err),
+              "history: a deleted recording is forgotten, the call stays");
+        std::filesystem::remove(path, ec);
     }
 
     // --- history store: round-trip, cap, atomic save, bad entries ---
@@ -893,6 +936,45 @@ int main() {
         check(!aa.fire(5000), "auto answer: cancelled when the call ends first");
     }
 
+    // --- hold music: resampled to the line, loudness ---
+    {
+        // How strong hz is in the sound, 1 = all of it.
+        const auto part = [](const std::vector<std::int16_t> &s, double hz) {
+            double c = 0, q = 0, all = 0;
+            for (std::size_t i = 0; i < s.size(); ++i) {
+                const double a = 2 * 3.14159265358979 * hz * static_cast<double>(i) / 8000;
+                c += s[i] * std::cos(a);
+                q += s[i] * std::sin(a);
+                all += static_cast<double>(s[i]) * s[i];
+            }
+            return all > 0 ? 2 * (c * c + q * q) / (all * static_cast<double>(s.size())) : 0.0;
+        };
+        const auto tone = [](double hz, int rate, float level) {
+            std::vector<float> s(static_cast<std::size_t>(rate));
+            for (std::size_t i = 0; i < s.size(); ++i)
+                s[i] = level * static_cast<float>(std::sin(2 * 3.14159265358979 * hz * static_cast<double>(i) / rate));
+            return s;
+        };
+        const auto loud = sosip::make_hold_music(tone(1000, 44100, 1.0f), 44100);
+        const auto quiet = sosip::make_hold_music(tone(1000, 48000, 0.01f), 48000);
+        const auto line = sosip::make_hold_music(tone(1000, 8000, 0.5f), 8000);
+        const auto peak = [](const std::vector<std::int16_t> &s) { return s.empty() ? 0 : *std::max_element(s.begin(), s.end()); };
+        check(loud.size() == 8000 && quiet.size() == 8000 && line.size() == 8000 && part(loud, 1000) > 0.98 &&
+                  part(quiet, 1000) > 0.98 && part(line, 1000) > 0.98,
+              "hold music: 44.1, 48 and 8 kHz keep the pitch");
+        check(std::abs(peak(loud) - peak(quiet)) < 200 && peak(loud) > 3000 && peak(loud) < 6000,
+              "hold music: loud and quiet files sound alike");
+        auto mixed = tone(1000, 44100, 0.5f);
+        const auto high = tone(6000, 44100, 0.5f); // would fold back to 2000 Hz
+        for (std::size_t i = 0; i < mixed.size(); ++i)
+            mixed[i] += high[i];
+        const auto clean = sosip::make_hold_music(mixed, 44100);
+        check(part(clean, 1000) > 0.98 && part(clean, 2000) < 0.001, "hold music: what the line cannot carry is cut");
+        check(sosip::make_hold_music({}, 8000).empty() && sosip::make_hold_music(std::vector<float>(100), 8000).empty() &&
+                  sosip::make_hold_music(tone(1000, 8000, 1.0f), 0).empty(),
+              "hold music: nothing to hear is nothing");
+    }
+
     // --- recording: file name, WAV header, stereo mixer ---
     {
         const std::string name = sosip::recording_file_name(1797909749, "sip:bob@127.0.0.1:5061");
@@ -931,6 +1013,23 @@ int main() {
         const auto rest = mix.flush();
         check(rest.size() == 8 && rest[1] == 0 && rest[7] == 0, "mixer: flush pads the rest");
         check(mix.flush().empty(), "mixer: empty after flush");
+
+        // The right side is silent for longer than the lag allows, then speaks:
+        // its first sample stands beside the left one of the same moment.
+        sosip::StereoMixer gap(10);
+        for (std::int16_t i = 1; i <= 40; ++i)
+            gap.push_left(&i, 1);
+        auto all = gap.take();
+        const std::int16_t now_left = 41, now_right = -41;
+        gap.push_left(&now_left, 1);
+        gap.push_right(&now_right, 1);
+        const auto tail = gap.flush();
+        all.insert(all.end(), tail.begin(), tail.end());
+        bool silent = true;
+        for (std::size_t i = 0; i < 40; ++i)
+            silent = silent && all[i * 2] == static_cast<std::int16_t>(i + 1) && all[i * 2 + 1] == 0;
+        check(all.size() == 82 && silent && all[80] == 41 && all[81] == -41,
+              "mixer: a side that comes back is not moved into the past");
     }
 
     // --- settings store ---
@@ -959,11 +1058,17 @@ int main() {
         store.settings.call_sounds = false;
         store.settings.sounds_device = "{0.0.0.00000000}.{headset}";
         store.settings.active_account = "acc-1";
+        store.settings.auto_record = true;
+        store.settings.hold_music = false;
+        store.settings.hold_music_file = "music\\a.mp3";
+        store.settings.recordings_dir = "\\\\server\\\xd0\x97\xd0\xb2\xd0\xbe\xd0\xbd\xd0\xba\xd0\xb8";
         check(store.save(err), "settings: save");
         sosip::SettingsStore loaded(path);
         check(loaded.load(err) && loaded.settings.dnd && !loaded.settings.auto_answer && !loaded.settings.call_sounds &&
                   loaded.settings.sounds_device == "{0.0.0.00000000}.{headset}" &&
-                  loaded.settings.active_account == "acc-1",
+                  loaded.settings.active_account == "acc-1" && loaded.settings.auto_record &&
+                  loaded.settings.recordings_dir == store.settings.recordings_dir &&
+                  !loaded.settings.hold_music && loaded.settings.hold_music_file == "music\\a.mp3",
               "settings: round-trip");
         { std::ofstream out(path, std::ios::binary | std::ios::trunc);
           out << "{\"version\":1,\"dnd\":\"yes\",\"auto_answer\":true,\"always_on_top\":true,\"future\":{\"x\":[1]}}"; }
