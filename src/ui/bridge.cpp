@@ -156,6 +156,14 @@ std::string escape_text(const std::string &text) {
     return out;
 }
 
+// By count, not until GetChild(0) is null: after the last row it returns the
+// element's own scrollbar. RmlUi keeps a pointer to that and would go on
+// writing to freed memory, which the new rows then take.
+void remove_children(Rml::Element *el) {
+    while (el->GetNumChildren() > 0)
+        el->RemoveChild(el->GetChild(0));
+}
+
 void set_text(UiState &ui, std::string_view id, const std::string &text) {
     const std::string key(id);
     if (ui.text_cache[key] == text)
@@ -658,8 +666,7 @@ void build_popup(UiState &ui, Popup kind, std::string_view container_id,
     auto *container = by_id(ui, container_id);
     if (!container)
         return;
-    while (auto *child = container->GetChild(0))
-        container->RemoveChild(child);
+    remove_children(container);
     for (std::size_t i = 0; i < labels.size(); ++i) {
         auto item = ui.doc->CreateElement("div");
         item->SetId(pop_id(kind, static_cast<int>(i)));
@@ -844,11 +851,6 @@ bool inside_row(Rml::Element *el, std::uint64_t (*parse)(std::string_view)) {
         if (parse(el->GetId()) != 0)
             return true;
     return false;
-}
-
-void remove_children(Rml::Element *el) {
-    while (auto *child = el->GetChild(0))
-        el->RemoveChild(child);
 }
 
 // ---- Contacts ----------------------------------------------------------------
@@ -2555,8 +2557,7 @@ void bridge_refresh(UiState &ui) {
     if (ui.logs_dirty) {
         ui.logs_dirty = false;
         if (auto *container = by_id(ui, kIdLogs)) {
-            while (auto *child = container->GetChild(0))
-                container->RemoveChild(child);
+            remove_children(container);
             for (const auto &line : ui.log_lines) {
                 auto item = ui.doc->CreateElement("div");
                 item->SetClass("log-line", true);
