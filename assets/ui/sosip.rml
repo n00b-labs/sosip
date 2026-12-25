@@ -26,7 +26,7 @@
         <div class="field-row acct-row">
           <label class="field-label">FROM</label>
           <div class="select">
-            <button id="acct_btn">No account</button>
+            <button id="acct_btn"><div id="acct_label" class="select-label">No account</div></button>
             <div class="chev"></div>
             <div id="acct_popup"></div>
           </div>
@@ -152,7 +152,7 @@
           <div class="set-row">
             <div class="set-text"><span class="set-label">Microphone</span></div>
             <div class="select set-select">
-              <button id="mic_btn">Default</button>
+              <button id="mic_btn"><div id="mic_label" class="select-label">Default</div></button>
               <div class="chev"></div>
               <div id="mic_popup"></div>
             </div>
@@ -160,7 +160,7 @@
           <div class="set-row">
             <div class="set-text"><span class="set-label">Speaker</span></div>
             <div class="select set-select">
-              <button id="speaker_btn">Default</button>
+              <button id="speaker_btn"><div id="speaker_label" class="select-label">Default</div></button>
               <div class="chev"></div>
               <div id="speaker_popup"></div>
             </div>

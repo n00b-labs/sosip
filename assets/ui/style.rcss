@@ -395,11 +395,19 @@ input selection
 	border-radius: 2dp;
 	background-color: #05041a;
 	text-align: left;
-	overflow: hidden;
-	text-overflow: ellipsis;
 	font-family: "Play";
 	font-size: 13dp;
 	color: #f4f1ff;
+}
+
+/* Text is cut at the edge of its box, padding included: a box of its own
+   ends before the chevron. */
+.select-label
+{
+	display: block;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 #acct_btn:hover,
@@ -2184,7 +2192,6 @@ input.checkbox.switch:checked
 	align-items: center;
 	flex-shrink: 0;
 	height: 24dp;
-	padding-top: 2dp; /* optical: Consolas sits high (the dot moves with it) */
 	box-sizing: border-box;
 	border-top: 1dp #5a52c8;
 	background-color: #1a1650;
@@ -2416,9 +2423,16 @@ input.range sliderbar, input.range sliderbar:hover, input.range slidertrack:hove
    call while hovered) and lying down (hang up,
    reject). */
 .controls button { font-size: 16dp; letter-spacing: 1.5dp; }
-/* Icon and caption stand together in the middle: the caption is centred in
-   what the icon (38dp, at a fixed place per button) leaves free. */
-.controls button { padding-left: 40dp; }
+/* Icon and caption stand together in the middle of the face (the button
+   without its 3dp shade): the caption is centred in what the icon (38dp, at a
+   fixed place per button) leaves free. The pictures are not centred in their
+   files, so each has its own offset (RmlUi takes only px here); measured on
+   screenshots. */
+.controls button { line-height: 39dp; }
+#call_btn { padding-left: 34.4dp; }
+#hangup_btn { padding-left: 41.6dp; }
+#accept_btn { padding-left: 36dp; }
+#reject_btn { padding-left: 42.4dp; }
 #accept_btn, #reject_btn
 { font-size: 14dp; letter-spacing: 1dp; }
 
@@ -2430,18 +2444,18 @@ input.range sliderbar, input.range sliderbar:hover, input.range slidertrack:hove
    empty line, so it stays level with 2 and 3.) */
 #dial_9 .letters, #dial_10 .letters, #dial_11 .letters { display: none; }
 #dial_9 .digit { position: relative; top: 2dp; } /* the asterisk sits high */
-#call_btn { decorator: image(ic_call.tga contain 42% center), linear-gradient(to bottom, #4ee03a, #0c6e14); }
-#call_btn:hover { decorator: image(ic_call_hot.tga contain 42% center), linear-gradient(to bottom, #74f75c, #2fb024); }
-#call_btn:active { decorator: image(ic_call_hot.tga contain 42% center), linear-gradient(to bottom, #0c6e14, #4ee03a); }
-#accept_btn { decorator: image(ic_answer.tga contain 18% center), linear-gradient(to bottom, #4ee03a, #0c6e14); }
-#accept_btn:hover { decorator: image(ic_answer.tga contain 18% center), linear-gradient(to bottom, #74f75c, #2fb024); }
-#accept_btn:active { decorator: image(ic_answer.tga contain 18% center), linear-gradient(to bottom, #0c6e14, #4ee03a); }
-#hangup_btn { decorator: image(ic_hangup.tga contain 36% center), linear-gradient(to bottom, #ff4a2e, #8c0d0a); }
-#hangup_btn:hover { decorator: image(ic_hangup_hot.tga contain 36% center), linear-gradient(to bottom, #ff6e4c, #c81c16); }
-#hangup_btn:active { decorator: image(ic_hangup_hot.tga contain 36% center), linear-gradient(to bottom, #8c0d0a, #ff4a2e); }
-#reject_btn { decorator: image(ic_hangup.tga contain 30% center), linear-gradient(to bottom, #ff4a2e, #8c0d0a); }
-#reject_btn:hover { decorator: image(ic_hangup_hot.tga contain 30% center), linear-gradient(to bottom, #ff6e4c, #c81c16); }
-#reject_btn:active { decorator: image(ic_hangup_hot.tga contain 30% center), linear-gradient(to bottom, #8c0d0a, #ff4a2e); }
+#call_btn { decorator: image(ic_call.tga contain 41.1% 1px), linear-gradient(to bottom, #4ee03a, #0c6e14); }
+#call_btn:hover { decorator: image(ic_call_hot.tga contain 41.1% 1px), linear-gradient(to bottom, #74f75c, #2fb024); }
+#call_btn:active { decorator: image(ic_call_hot.tga contain 41.1% 1px), linear-gradient(to bottom, #0c6e14, #4ee03a); }
+#accept_btn { decorator: image(ic_answer.tga contain 16% 3px), linear-gradient(to bottom, #4ee03a, #0c6e14); }
+#accept_btn:hover { decorator: image(ic_answer.tga contain 16% 3px), linear-gradient(to bottom, #74f75c, #2fb024); }
+#accept_btn:active { decorator: image(ic_answer.tga contain 16% 3px), linear-gradient(to bottom, #0c6e14, #4ee03a); }
+#hangup_btn { decorator: image(ic_hangup.tga contain 36.3% -1px), linear-gradient(to bottom, #ff4a2e, #8c0d0a); }
+#hangup_btn:hover { decorator: image(ic_hangup_hot.tga contain 36.3% -1px), linear-gradient(to bottom, #ff6e4c, #c81c16); }
+#hangup_btn:active { decorator: image(ic_hangup_hot.tga contain 36.3% -1px), linear-gradient(to bottom, #8c0d0a, #ff4a2e); }
+#reject_btn { decorator: image(ic_hangup.tga contain 30.7% -1px), linear-gradient(to bottom, #ff4a2e, #8c0d0a); }
+#reject_btn:hover { decorator: image(ic_hangup_hot.tga contain 30.7% -1px), linear-gradient(to bottom, #ff6e4c, #c81c16); }
+#reject_btn:active { decorator: image(ic_hangup_hot.tga contain 30.7% -1px), linear-gradient(to bottom, #8c0d0a, #ff4a2e); }
 #tog_rec { decorator: image(ic_rec.tga contain 30% center), linear-gradient(to bottom, #3a349c, #1a1650); }
 #tog_rec:hover { decorator: image(ic_rec.tga contain 30% center), linear-gradient(to bottom, #8f88ff, #3a349c); }
 #tog_rec.on { decorator: image(ic_rec.tga contain 30% center), linear-gradient(to bottom, #ff4a2e, #8c0d0a); }

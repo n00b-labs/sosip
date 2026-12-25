@@ -2410,7 +2410,7 @@ void bridge_refresh(UiState &ui) {
     set_class(ui, kIdTabLogs, "active", ui.active_tab == Tab::Logs);
 
     // Phone page.
-    set_text(ui, kIdAcctBtn, account ? account_label(*account) : "No account");
+    set_text(ui, kIdAcctLabel, account ? account_label(*account) : "No account");
     set_class(ui, kIdAcctBtn, "disabled", call_active(ui));
     if (auto *el = by_id(ui, kIdNumberInput)) {
         const bool focused = ui.doc->GetFocusLeafNode() == el;
@@ -2477,8 +2477,8 @@ void bridge_refresh(UiState &ui) {
     refresh_mcp(ui);
     set_class(ui, kIdDevicesHint, "shown", !account);
     // The row says Microphone / Speaker: the chooser shows just the device.
-    set_text(ui, kIdMicBtn, account ? device_name(ui.sources, account->audio_source_dev) : "Default");
-    set_text(ui, kIdSpeakerBtn, account ? device_name(ui.players, account->audio_player_dev) : "Default");
+    set_text(ui, kIdMicLabel, account ? device_name(ui.sources, account->audio_source_dev) : "Default");
+    set_text(ui, kIdSpeakerLabel, account ? device_name(ui.players, account->audio_player_dev) : "Default");
     set_text(ui, kIdFormError, ui.form_error);
     set_class(ui, kIdTransportUdp, "selected", ui.form_transport == TransportKind::Udp);
     set_class(ui, kIdTransportTcp, "selected", ui.form_transport == TransportKind::Tcp);
