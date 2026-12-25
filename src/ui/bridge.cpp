@@ -2166,6 +2166,13 @@ struct UiListener : public Rml::EventListener {
     }
 };
 
+constexpr auto kErrorShown = std::chrono::seconds(8);
+
+void error_shown(UiState &ui) {
+    ui.error_until = std::chrono::steady_clock::now() + kErrorShown;
+    ui.error_number = ui.number;
+}
+
 // Length of the connected call so far, "1:05".
 std::string call_time(const UiState &ui) {
     const auto secs = std::chrono::duration_cast<std::chrono::seconds>(
@@ -2331,6 +2338,7 @@ void bridge_handle_engine_event(UiState &ui, sosip::EngineEventMessage *message)
             ui.connected_at = {};
         }
         ui.call.on_closed(label);
+        error_shown(ui);
         add_log(ui, label.empty() ? "Call ended" : "Call ended: " + label);
         record_call(ui, ui.recorder.closed(e.local, label, now_seconds()));
         break;
@@ -2338,6 +2346,7 @@ void bridge_handle_engine_event(UiState &ui, sosip::EngineEventMessage *message)
     case sosip::EngineEventType::CallFailed: {
         const std::string label = error_label(e.code, e.text.empty() ? "call failed" : e.text);
         ui.call.on_failed(label);
+        error_shown(ui);
         add_log(ui, "Call failed: " + label);
         record_call(ui, ui.recorder.failed(label, now_seconds()));
         break;
@@ -2393,6 +2402,10 @@ void bridge_refresh(UiState &ui) {
         add_log(ui, "Answering automatically");
         show_action_error(ui, "answer", do_action(ui, "accept"));
     }
+
+    // The reason stays in the history and the log.
+    if (ui.number != ui.error_number || std::chrono::steady_clock::now() >= ui.error_until)
+        ui.call.clear_error();
 
     const auto state = ui.call.state();
     const auto *account = selected_account(ui);

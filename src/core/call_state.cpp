@@ -70,6 +70,11 @@ void CallStateMachine::on_failed(const std::string &text) {
     error_ = text;
 }
 
+void CallStateMachine::clear_error() {
+    if (state_ == CallState::Failed)
+        reset();
+}
+
 void CallStateMachine::set_muted(bool muted) {
     if (state_ == CallState::Connected)
         muted_ = muted;

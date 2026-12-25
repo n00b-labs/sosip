@@ -365,6 +365,12 @@ int main() {
         m.on_outgoing("sip:bob@127.0.0.1:5061", "");
         m.on_failed("486 Busy Here");
         check(m.state() == CallState::Failed && m.error() == "486 Busy Here", "failed keeps error text");
+        m.clear_error();
+        check(m.state() == CallState::Idle && m.error().empty(), "clear_error: Failed -> Idle");
+        m.on_outgoing("sip:bob@127.0.0.1:5061", "");
+        m.clear_error();
+        check(m.state() == CallState::Connecting, "clear_error leaves a call alone");
+        m.on_failed("486 Busy Here");
         m.on_closed("");
         check(m.state() == CallState::Idle, "closed clears Failed");
         // Failed is not a dead end: the next call or an incoming call

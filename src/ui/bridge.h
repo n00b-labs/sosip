@@ -103,6 +103,10 @@ struct UiState {
     std::chrono::steady_clock::time_point connected_at{};
     std::string ended_text; // "Call ended 1:23", shown for a moment after a connected call
     std::chrono::steady_clock::time_point ended_until{};
+    // A failed call's error goes away after a while, or as soon as the
+    // number is no longer the one that was there when the call failed.
+    std::chrono::steady_clock::time_point error_until{};
+    std::string error_number;
     HWND hwnd = nullptr;
     std::vector<std::string> log_lines;
 

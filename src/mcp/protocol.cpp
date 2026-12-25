@@ -266,7 +266,7 @@ Value tool_make_call(Backend &backend, const Value &args, const ServerConfig &) 
     Value detail = object();
     put(detail, "number", string(number));
     put(detail, "call_state", string(call_state(backend)));
-    return json_result(done(std::move(detail), "app_status until Connected (or Failed: status_text and app_log "
+    return json_result(done(std::move(detail), "app_status until Connected (or Failed, a few seconds later Idle: status_text and app_log "
                                                "say why); hangup ends it"));
 }
 

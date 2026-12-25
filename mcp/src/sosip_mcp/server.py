@@ -606,7 +606,7 @@ def _call(number: str) -> Done:
     _app_control("press", {"press": "call"})
     s = app.ask("status")
     return Done(detail={"number": number.strip(), "call_state": s.get("call_state", "")},
-                next="app_status until Connected (or Failed: status_text and app_log say why); hangup ends it")
+                next="app_status until Connected (or Failed, a few seconds later Idle: status_text and app_log say why); hangup ends it")
 
 
 @tool(ann("Call a number", destructive=True))

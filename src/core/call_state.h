@@ -19,7 +19,7 @@ public:
     bool muted() const { return muted_; }
 
     // Failed is a resting state like Idle: it only keeps the error text
-    // on screen until the next call starts or arrives.
+    // on screen until clear_error() or the next call.
     bool idle() const { return state_ == CallState::Idle || state_ == CallState::Failed; }
     bool can_call(bool has_number) const { return idle() && has_number; }
     bool can_hangup() const {
@@ -41,6 +41,8 @@ public:
     void on_ending();
     void on_closed(const std::string &text);
     void on_failed(const std::string &text);
+    // Failed -> Idle; does nothing in any other state.
+    void clear_error();
     void set_muted(bool muted);
 
 private:
