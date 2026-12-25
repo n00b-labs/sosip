@@ -1,6 +1,6 @@
 [project]
 name = "sosip-mcp"
-version = "0.3.0"
+version = "0.4.0"
 description = "MCP server that lets an agent drive sosip: window status, tabs, dialpad, call controls, screenshots, headless calls"
 readme = "README.md"
 requires-python = ">=3.11"
