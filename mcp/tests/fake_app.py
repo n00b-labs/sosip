@@ -75,7 +75,9 @@ def start_fake_app(control_file, token="secret", status_payload=None, refuse=Non
                                  "mic": {"selected": 0, "devices": [{"index": 0, "id": "", "name": "Default"},
                                                                     {"index": 1, "id": "{m1}", "name": "Mic 1"}]},
                                  "speaker": {"selected": 1, "devices": [{"index": 0, "id": "", "name": "Default"},
-                                                                        {"index": 1, "id": "{s1}", "name": "Spk"}]}})
+                                                                        {"index": 1, "id": "{s1}", "name": "Spk"}]},
+                                 "sounds": {"selected": 0, "devices": [{"index": 0, "id": "", "name": "Same as speaker"},
+                                                                       {"index": 1, "id": "{s1}", "name": "Spk"}]}})
             elif command == "history_search":
                 state["query"] = args["query"]
                 self._send(200, {"ok": True, "query": args["query"]})

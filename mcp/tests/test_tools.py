@@ -212,6 +212,9 @@ def test_devices_list_and_set(tmp_path, monkeypatch):
     try:
         d = server._app_devices()
         assert d.account == "Test" and d.mic.devices[1].name == "Mic 1" and d.speaker.selected == 1
+        assert d.sounds.devices[0].name == "Same as speaker"
+        server._app_control("set_device", {"device": "sounds", "index": 1})
+        assert state["calls"][-1] == ("set_device", {"device": "sounds", "index": 1})
         server._app_control("set_device", {"device": "mic", "index": 1})
         server._app_control("set_device", {"device": "speaker", "id": "{s1}"})
         assert state["calls"][-2:] == [("set_device", {"device": "mic", "index": 1}),

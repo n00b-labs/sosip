@@ -94,6 +94,9 @@ constexpr const char *kIdAccountEmpty = "account_empty";
 constexpr const char *kIdDevicesLabel = "devices_label";
 constexpr const char *kIdDevicesHint = "devices_hint";
 constexpr const char *kIdCallSounds = "call_sounds";
+constexpr const char *kIdSoundsBtn = "sounds_btn";
+constexpr const char *kIdSoundsLabel = "sounds_label";
+constexpr const char *kIdSoundsPopup = "sounds_popup";
 constexpr const char *kIdAccountMenu = "account_menu";
 constexpr const char *kIdAMenuTitle = "amenu_title";
 constexpr const char *kIdAMenuUse = "amenu_use";
@@ -173,7 +176,7 @@ constexpr const char *kAccountRowPrefix = "arow_";
 
 enum class Tab { Phone, History, Contacts, Account, Logs };
 
-enum class Popup { None = -1, Accounts = 0, Microphone = 1, Speaker = 2 };
+enum class Popup { None = -1, Accounts = 0, Microphone = 1, Speaker = 2, Sounds = 3 };
 
 enum class TransportKind { Udp, Tcp };
 
@@ -213,7 +216,7 @@ inline bool parse_pop_id(std::string_view id, Popup &kind, int &index) {
     } catch (...) {
         return false;
     }
-    if (k < static_cast<int>(Popup::Accounts) || k > static_cast<int>(Popup::Speaker))
+    if (k < static_cast<int>(Popup::Accounts) || k > static_cast<int>(Popup::Sounds))
         return false;
     kind = static_cast<Popup>(k);
     return true;

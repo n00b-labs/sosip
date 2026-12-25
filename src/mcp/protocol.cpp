@@ -419,11 +419,13 @@ Value tool_app_screenshot(Backend &backend, const Value &args, const ServerConfi
 Value tool_list_devices(Backend &backend, const Value &, const ServerConfig &) {
     const Value d = ask(backend, "devices");
     std::string text;
-    for (const char *kind : {"mic", "speaker"}) {
+    for (const char *kind : {"mic", "speaker", "sounds"}) {
         const Value *k = d.find(kind);
         if (!k)
             continue;
-        text += std::string(kind == std::string("mic") ? "Microphones" : "Speakers") + ":\n";
+        text += std::string(kind == std::string("mic")       ? "Microphones"
+                            : kind == std::string("speaker") ? "Speakers"
+                                                             : "Call sounds") + ":\n";
         long long selected = -1;
         if (const Value *s = k->find("selected"))
             selected = s->int_value;
@@ -436,7 +438,7 @@ Value tool_list_devices(Backend &backend, const Value &, const ServerConfig &) {
     }
     Value out = object();
     put(out, "text", string(text));
-    put(out, "next", string("app_control set_device with an index (* = the active account's choice)"));
+    put(out, "next", string("app_control set_device with an index (* = the current choice)"));
     return json_result(out);
 }
 

@@ -423,7 +423,7 @@ void execute(const RequestPtr &request, UiState &ui) {
         return;
     }
     if (cmd == "set_device") {
-        // {"device": "mic"|"speaker", "index": N (0 = Default)} or {"device":..., "id": "..."}
+        // {"device": "mic"|"speaker"|"sounds", "index": N (0 = Default)} or {"device":..., "id": "..."}
         const std::string device = arg_string(*request, "device");
         int index = -1;
         std::string id;

@@ -271,8 +271,8 @@ def _app_control(action: str, changes: dict[str, Any] | None) -> AppAnswer:
         nxt = "app_status shows speaker/mic levels (system-wide Windows endpoint volume)"
     elif action == "set_device":
         device = changes.get("device")
-        if device not in ("mic", "speaker"):
-            raise app.SosipError(f"unknown device: {device!r}", "use mic or speaker")
+        if device not in ("mic", "speaker", "sounds"):
+            raise app.SosipError(f"unknown device: {device!r}", "use mic, speaker or sounds")
         args = {"device": device}
         if "index" in changes:
             index = changes["index"]
@@ -409,8 +409,9 @@ async def app_control(action: Literal["set_tab", "set_number", "dial", "press", 
     dnd, aa (auto answer), rec (record the connected call), conf (refused: one call at a time).
     level: changes={"device": "speaker"|"mic", "percent": 0-100, "mute": bool} — the Windows
     endpoint volume of the active account's device: system-wide.
-    set_device: changes={"device": "mic"|"speaker", "index": N} (N from app_devices, 0 = Default)
-    or {"device": ..., "id": "<device id>"} — which device the active account uses (next call).
+    set_device: changes={"device": "mic"|"speaker"|"sounds", "index": N} (N from app_devices, 0 = Default)
+    or {"device": ..., "id": "<device id>"} — which device the active account uses (next call);
+    sounds: where ringing and the other call signals play, for every account (0 = Same as speaker).
     select_account: changes={"index": N}; clear_logs: no changes.
     history_search: changes={"query": "..."} (types into the history search; "" clears it).
     history_action: changes={"action": ..., "index": N}, N = a row index from app_history:
@@ -534,6 +535,7 @@ class AppDevices(BaseModel):
     account: str
     mic: DeviceChoice
     speaker: DeviceChoice
+    sounds: DeviceChoice | None = Field(None, description="where the call sounds play; 0 = Same as speaker")
     next: str
 
 
@@ -541,6 +543,7 @@ def _app_devices() -> AppDevices:
     d = app.ask("devices")
     return AppDevices(account=d.get("account", ""), mic=DeviceChoice(**d["mic"]),
                       speaker=DeviceChoice(**d["speaker"]),
+                      sounds=DeviceChoice(**d["sounds"]) if "sounds" in d else None,
                       next="app_control set_device to choose; app_control level for the volume")
 
 

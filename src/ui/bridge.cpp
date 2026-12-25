@@ -94,6 +94,8 @@ std::string device_label(const sosip::WasapiDevice &d) {
     return d.friendly_name.empty() ? d.id : d.friendly_name;
 }
 
+const std::string kSameAsSpeaker = "Same as speaker"; // the call sounds' first choice
+
 // Popup index of a device id: 0 = Default, i + 1 = devices[i].
 int device_index(const std::vector<sosip::WasapiDevice> &devices, const std::string &id) {
     if (id.empty())
@@ -423,6 +425,7 @@ std::string recordings_dir() {
 void send_call_sounds(UiState &ui) {
     auto command = make_command(sosip::EngineCommandType::SetCallSounds);
     command.flag = ui.settings.settings.call_sounds;
+    command.device_id = ui.settings.settings.sounds_device;
     if (!send(ui, std::move(command)))
         add_log(ui, std::string("Call sounds not applied: ") + kEngineDown);
 }
@@ -434,6 +437,18 @@ void set_call_sounds(UiState &ui, bool on) {
     send_call_sounds(ui);
     save_settings(ui);
     add_log(ui, on ? "Call sounds on" : "Call sounds off");
+}
+
+// Popup index: 0 = the same as the speaker, i + 1 = ui.players[i].
+void choose_sounds_device(UiState &ui, int index) {
+    if (index < 0 || index > static_cast<int>(ui.players.size()))
+        index = 0;
+    ui.settings.settings.sounds_device =
+        index == 0 ? std::string{} : ui.players[static_cast<std::size_t>(index - 1)].id;
+    send_call_sounds(ui);
+    save_settings(ui);
+    add_log(ui, "Call sounds play on: " +
+                    (index == 0 ? kSameAsSpeaker : device_label(ui.players[static_cast<std::size_t>(index - 1)])));
 }
 
 std::string toggle(UiState &ui, const std::string &name) {
@@ -658,6 +673,7 @@ void close_popup(UiState &ui) {
     set_display(ui, kIdAcctPopup, false);
     set_display(ui, kIdMicPopup, false);
     set_display(ui, kIdSpeakerPopup, false);
+    set_display(ui, kIdSoundsPopup, false);
 }
 
 void build_popup(UiState &ui, Popup kind, std::string_view container_id,
@@ -702,6 +718,13 @@ void toggle_popup(UiState &ui, Popup kind) {
         return;
     }
     refresh_devices(ui); // the list may have changed since startup (hot-plug)
+    if (kind == Popup::Sounds) {
+        std::vector<std::string> labels{kSameAsSpeaker};
+        for (const auto &d : ui.players)
+            labels.push_back(device_label(d));
+        build_popup(ui, kind, kIdSoundsPopup, labels, device_index(ui.players, ui.settings.settings.sounds_device));
+        return;
+    }
     const bool mic = kind == Popup::Microphone;
     const auto &devices = mic ? ui.sources : ui.players;
     std::vector<std::string> labels{"Default"};
@@ -1983,6 +2006,8 @@ struct UiListener : public Rml::EventListener {
                 toggle_popup(*ui, Popup::Microphone);
             else if (id == kIdSpeakerBtn)
                 toggle_popup(*ui, Popup::Speaker);
+            else if (id == kIdSoundsBtn)
+                toggle_popup(*ui, Popup::Sounds);
             else if (const int dial_index = parse_dial_id(id); dial_index >= 0)
                 show_action_error(*ui, "dial", press_dial(*ui, dial_index));
             else if (id == kIdCallBtn)
@@ -2051,6 +2076,9 @@ struct UiListener : public Rml::EventListener {
                         choose_device(*ui, sosip::DeviceKind::Source, pop_index);
                     } else if (kind == Popup::Speaker) {
                         choose_device(*ui, sosip::DeviceKind::Player, pop_index);
+                    } else if (kind == Popup::Sounds) {
+                        close_popup(*ui);
+                        choose_sounds_device(*ui, pop_index);
                     }
                 }
             }
@@ -2162,8 +2190,8 @@ struct UiListener : public Rml::EventListener {
         if (ui->open_popup == Popup::None)
             return;
         if (type == kEventClick &&
-            !inside(target, {kIdAcctPopup, kIdMicPopup, kIdSpeakerPopup,
-                                               kIdAcctBtn, kIdMicBtn, kIdSpeakerBtn}))
+            !inside(target, {kIdAcctPopup, kIdMicPopup, kIdSpeakerPopup, kIdSoundsPopup,
+                             kIdAcctBtn, kIdMicBtn, kIdSpeakerBtn, kIdSoundsBtn}))
             close_popup(*ui);
     }
 };
@@ -2536,6 +2564,8 @@ void bridge_refresh(UiState &ui) {
     // The row says Microphone / Speaker: the chooser shows just the device.
     set_text(ui, kIdMicLabel, account ? device_name(ui.sources, account->audio_source_dev) : "Default");
     set_text(ui, kIdSpeakerLabel, account ? device_name(ui.players, account->audio_player_dev) : "Default");
+    const std::string &sounds = ui.settings.settings.sounds_device;
+    set_text(ui, kIdSoundsLabel, sounds.empty() ? kSameAsSpeaker : device_name(ui.players, sounds));
     set_text(ui, kIdFormError, ui.form_error);
     set_class(ui, kIdTransportUdp, "selected", ui.form_transport == TransportKind::Udp);
     set_class(ui, kIdTransportTcp, "selected", ui.form_transport == TransportKind::Tcp);
@@ -2572,7 +2602,7 @@ namespace {
 
 void attach_listeners(UiState &ui) {
     const char *ids[] = {kIdTabPhone, kIdTabHistory, kIdTabContacts, kIdTabAccount, kIdTabLogs, kIdAcctBtn,
-                         kIdMicBtn, kIdSpeakerBtn, kIdCallBtn,
+                         kIdMicBtn, kIdSpeakerBtn, kIdSoundsBtn, kIdCallBtn,
                          kIdHangupBtn, kIdAcceptBtn, kIdRejectBtn, kIdTransportUdp,
                          kIdTransportTcp, kIdAccountNew, kIdACardOk, kIdACardCancel, kIdAMenuUse,
                          kIdAMenuEdit, kIdAMenuDelete, kIdClearLogs,
@@ -2972,9 +3002,10 @@ std::string bridge_devices_json(UiState &ui) {
     using sosip::json::quote;
     refresh_devices(ui);
     const sosip::Account *account = selected_account(ui);
-    auto list = [&](const std::vector<sosip::WasapiDevice> &devices, const std::string &current) {
+    auto list = [&](const std::vector<sosip::WasapiDevice> &devices, const std::string &current,
+                    const std::string &first = "Default") {
         std::string out = "{\"selected\":" + std::to_string(device_index(devices, current)) +
-                          ",\"devices\":[{\"index\":0,\"id\":\"\",\"name\":\"Default\"}";
+                          ",\"devices\":[{\"index\":0,\"id\":\"\",\"name\":" + quote(first) + "}";
         for (std::size_t i = 0; i < devices.size(); ++i)
             out += ",{\"index\":" + std::to_string(i + 1) + ",\"id\":" + quote(devices[i].id) +
                    ",\"name\":" + quote(device_label(devices[i])) + "}";
@@ -2982,14 +3013,15 @@ std::string bridge_devices_json(UiState &ui) {
     };
     return "{\"account\":" + quote(account ? account_label(*account) : "") +
            ",\"mic\":" + list(ui.sources, account ? account->audio_source_dev : "") +
-           ",\"speaker\":" + list(ui.players, account ? account->audio_player_dev : "") + "}";
+           ",\"speaker\":" + list(ui.players, account ? account->audio_player_dev : "") +
+           ",\"sounds\":" + list(ui.players, ui.settings.settings.sounds_device, kSameAsSpeaker) + "}";
 }
 
 std::string bridge_set_device(UiState &ui, const std::string &device, int index,
                               const std::string &id) {
-    if (device != "mic" && device != "speaker")
-        return "device must be mic or speaker";
-    if (!selected_account(ui))
+    if (device != "mic" && device != "speaker" && device != "sounds")
+        return "device must be mic, speaker or sounds";
+    if (device != "sounds" && !selected_account(ui))
         return "select an account first: devices are stored per account";
     refresh_devices(ui);
     const auto kind = device == "mic" ? sosip::DeviceKind::Source : sosip::DeviceKind::Player;
@@ -3001,6 +3033,10 @@ std::string bridge_set_device(UiState &ui, const std::string &device, int index,
     } else if (index > static_cast<int>(devices.size())) {
         return "no " + device + " device at index " + std::to_string(index) + " (0 = Default, 1.." +
                std::to_string(devices.size()) + ")";
+    }
+    if (device == "sounds") {
+        choose_sounds_device(ui, index);
+        return {};
     }
     choose_device(ui, kind, index);
     if (!ui.form_error.empty())

@@ -462,10 +462,10 @@ int main() {
             check(ui::parse_dial_id(ui::dial_id(i)) == i, "dial id round-trip " + std::to_string(i));
         ui::Popup kind = ui::Popup::None;
         int index = -1;
-        check(ui::parse_pop_id(ui::pop_id(ui::Popup::Speaker, 7), kind, index) &&
-                  kind == ui::Popup::Speaker && index == 7,
+        check(ui::parse_pop_id(ui::pop_id(ui::Popup::Sounds, 7), kind, index) &&
+                  kind == ui::Popup::Sounds && index == 7,
               "popup id round-trip");
-        check(!ui::parse_pop_id("pop_3_1", kind, index) && !ui::parse_pop_id("pop_x_1", kind, index) &&
+        check(!ui::parse_pop_id("pop_4_1", kind, index) && !ui::parse_pop_id("pop_x_1", kind, index) &&
                   !ui::parse_pop_id("pop_1", kind, index) && !ui::parse_pop_id("acct_btn", kind, index),
               "bad popup ids rejected");
     }
@@ -957,10 +957,12 @@ int main() {
         std::filesystem::remove(path, ec);
         store.settings.dnd = true;
         store.settings.call_sounds = false;
+        store.settings.sounds_device = "{0.0.0.00000000}.{headset}";
         store.settings.active_account = "acc-1";
         check(store.save(err), "settings: save");
         sosip::SettingsStore loaded(path);
         check(loaded.load(err) && loaded.settings.dnd && !loaded.settings.auto_answer && !loaded.settings.call_sounds &&
+                  loaded.settings.sounds_device == "{0.0.0.00000000}.{headset}" &&
                   loaded.settings.active_account == "acc-1",
               "settings: round-trip");
         { std::ofstream out(path, std::ios::binary | std::ios::trunc);

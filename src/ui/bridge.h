@@ -207,9 +207,11 @@ std::string bridge_press_action(UiState &ui, const std::string &action);
 std::string bridge_set_level(UiState &ui, const std::string &device, int percent, int mute);
 // Capture/playback devices as the Microphone/Speaker popups list them
 // (re-enumerated first): {"account":..., "mic":{"selected":i,"devices":[...]},
-// "speaker":{...}}; index 0 is "Default".
+// "speaker":{...}, "sounds":{...}}; index 0 is "Default", for the call sounds
+// "Same as speaker".
 std::string bridge_devices_json(UiState &ui);
-// Choose the device for "mic" or "speaker" of the active account, by popup
+// Choose the device for "mic" or "speaker" of the active account, or for the
+// call sounds ("sounds", one choice for every account), by popup
 // index (0 = Default) or, when index < 0, by device id ("" = Default). Same
 // path as a click in the popup. "" on success, else why not.
 std::string bridge_set_device(UiState &ui, const std::string &device, int index,

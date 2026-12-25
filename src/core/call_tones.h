@@ -46,6 +46,7 @@ public:
     ToneAction connected();
     // local: hung up or rejected by this side.
     ToneAction closed(bool local);
+    bool is_connected() const { return connected_; }
 
 private:
     bool outgoing_ = false;

@@ -171,6 +171,14 @@
             <label class="set-text" for="call_sounds"><span class="set-label">Call sounds</span><span class="set-hint">Ringing, connect and end signals</span></label>
             <input id="call_sounds" class="switch" type="checkbox"/>
           </div>
+          <div class="set-row">
+            <div class="set-text"><span class="set-label">Play them on</span><span class="set-hint">And the server's ringing</span></div>
+            <div class="select set-select">
+              <button id="sounds_btn"><div id="sounds_label" class="select-label">Same as speaker</div></button>
+              <div class="chev"></div>
+              <div id="sounds_popup"></div>
+            </div>
+          </div>
         </div>
         <div id="form_error"></div>
 

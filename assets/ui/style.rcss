@@ -385,7 +385,8 @@ input selection
 
 #acct_btn,
 #mic_btn,
-#speaker_btn
+#speaker_btn,
+#sounds_btn
 {
 	width: 100%;
 	height: 30dp;
@@ -412,7 +413,8 @@ input selection
 
 #acct_btn:hover,
 #mic_btn:hover,
-#speaker_btn:hover
+#speaker_btn:hover,
+#sounds_btn:hover
 {
 	border-color: #2ad4ff;
 	background-color: #0a0830;
@@ -420,7 +422,8 @@ input selection
 
 #acct_btn:active,
 #mic_btn:active,
-#speaker_btn:active
+#speaker_btn:active,
+#sounds_btn:active
 {
 	background-color: #1f1a5c;
 }
@@ -449,7 +452,8 @@ input selection
 /* Popups: absolute lists under their chooser. C++ switches display. */
 #acct_popup,
 #mic_popup,
-#speaker_popup
+#speaker_popup,
+#sounds_popup
 {
 	display: none;
 	flex-direction: column;
@@ -1305,7 +1309,8 @@ input.range sliderarrowinc
 }
 
 .set-select #mic_popup,
-.set-select #speaker_popup
+.set-select #speaker_popup,
+.set-select #sounds_popup
 {
 	left: auto;
 	right: 0dp;

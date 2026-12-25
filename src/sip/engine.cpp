@@ -49,6 +49,8 @@ struct EngineState {
     bool dnd = false;           // refuse incoming calls (480) before a call exists
     CallTones tones;
     bool call_sounds = true;
+    std::string sounds_device;  // empty = the account's speaker
+    bool early_player = false;  // the current call still plays on sounds_device
     TonePlayer player;
     struct tmr tone_tmr = {}; // the delayed ringing, or the end of a tone played once
 };
@@ -134,14 +136,41 @@ void on_tone_end_timer(void *arg) {
         tmr_start(&st->tone_tmr, kToneEndCheckMs, on_tone_end_timer, st);
 }
 
-// On the account's speaker, like the call itself. A tone that cannot be
-// played is only a line in the output: the call goes on.
+// Where the call sounds go: their own device, else the account's speaker.
+const std::string &sounds_device(const EngineState *st) {
+    return st->sounds_device.empty() ? st->account.audio_player_dev : st->sounds_device;
+}
+
+// Until the answer the server's sound is ringing or an announcement: it goes
+// where the call sounds go. Called before baresip opens the call's player,
+// so this only names the device.
+void early_sound_to_sounds_device(EngineState *st, const struct call *call) {
+    if (st->early_player || st->tones.is_connected() || !call_is_outgoing(call) ||
+        sounds_device(st) == st->account.audio_player_dev)
+        return;
+    st->early_player = !audio_set_player(call_audio(call), "wasapi", sounds_device(st).c_str());
+}
+
+// The answer: from here on it is the other side's voice. When the early
+// player is open, baresip waits here for it to close.
+void voice_to_speaker(EngineState *st, const struct call *call) {
+    if (!st->early_player)
+        return;
+    st->early_player = false;
+    const std::string &speaker = st->account.audio_player_dev;
+    if (const int err = audio_set_player(call_audio(call), "wasapi", speaker.empty() ? "default" : speaker.c_str())) {
+        const MappedError mapped = map_errno(err);
+        post_event(st, engine_error(mapped.code, "the voice could not be moved to the speaker: " + mapped.message));
+    }
+}
+
+// A tone that cannot be played is only a line in the output: the call goes on.
 void start_tone(EngineState *st, Tone tone) {
     stop_tone(st);
     if (!st->call_sounds)
         return;
     const bool repeat = tone == Tone::Ringback;
-    if (const int err = st->player.start(tone, repeat, st->account.audio_player_dev))
+    if (const int err = st->player.start(tone, repeat, sounds_device(st)))
         std::fprintf(stderr, "engine: a call sound could not be played: %d\n", err);
     else if (!repeat)
         tmr_start(&st->tone_tmr, kToneEndCheckMs, on_tone_end_timer, st);
@@ -214,6 +243,7 @@ void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
         if (!call || st->current_call)
             break;
         st->current_call = call;
+        st->early_player = false;
         play_action(st, st->tones.begin(false));
         EngineEvent e = peer_event(EngineEventType::IncomingCall, call);
         e.from_server = st->incoming_from_server;
@@ -223,6 +253,7 @@ void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
     case BEVENT_CALL_OUTGOING:
         if (struct call *call = bevent_get_call(event); is_current(st, call)) {
             st->current_call = call;
+            st->early_player = false;
             play_action(st, st->tones.begin(true));
             post_event(st, peer_event(EngineEventType::OutgoingCall, call));
         }
@@ -230,6 +261,8 @@ void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
     case BEVENT_CALL_RINGING:
     case BEVENT_CALL_PROGRESS: // the same, with sound from the server
         if (struct call *call = bevent_get_call(event); is_current(st, call)) {
+            if (ev == BEVENT_CALL_PROGRESS)
+                early_sound_to_sounds_device(st, call);
             play_action(st, ev == BEVENT_CALL_RINGING ? st->tones.ringing() : st->tones.progress());
             post_event(st, peer_event(EngineEventType::Ringing, call));
         }
@@ -241,6 +274,7 @@ void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
     case BEVENT_CALL_ANSWERED:
     case BEVENT_CALL_ESTABLISHED:
         if (struct call *call = bevent_get_call(event); is_current(st, call)) {
+            voice_to_speaker(st, call);
             play_action(st, st->tones.connected());
             post_event(st, peer_event(EngineEventType::Connected, call));
         }
@@ -504,6 +538,7 @@ void run_command(EngineState *st, EngineCommand &cmd) {
         break;
     case EngineCommandType::SetCallSounds:
         st->call_sounds = cmd.flag;
+        st->sounds_device = cmd.device_id; // from the next sound on
         if (!cmd.flag)
             stop_tone(st);
         break;

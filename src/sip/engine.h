@@ -63,7 +63,9 @@ struct EngineEventMessage {
 enum class EngineCommandType {
     Call, Answer, Hangup, Mute, Dtmf, SetDevice, SelectAccount,
     SetDnd, // flag: refuse incoming calls with 480
-    SetCallSounds, // flag: play ringing, connect and end signals
+    // flag: play ringing, connect and end signals. device_id: where, and also
+    // where the server's own ringing goes; empty = the account's speaker.
+    SetCallSounds,
     Record, // flag on: record the connected call to text (a .wav path); off: stop
     Quit
 };
@@ -71,7 +73,7 @@ enum class EngineCommandType {
 struct EngineCommand {
     EngineCommandType type = EngineCommandType::Quit;
     std::string text;        // Call: URI. SelectAccount: account id.
-    std::string device_id;   // SetDevice: empty = default
+    std::string device_id;   // SetDevice: empty = default. SetCallSounds
     DeviceKind kind = DeviceKind::Source;
     bool muted = false;      // Mute
     char digit = 0;          // Dtmf
