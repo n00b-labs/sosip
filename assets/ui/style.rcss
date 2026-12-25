@@ -838,8 +838,9 @@ input selection
 /* Range geometry (RmlUi WidgetSlider): the track is placed at its own
    margin-top, the progress at the track's offset plus its margin, the
    thumb at its own margin-top. Thumb centre = track centre = 10dp:
-   track 8 + 4/2, thumb 4 + 12/2 (10dp content + 1dp border each side).
-   Multiples of 4dp are whole pixels at 100/125/150/200%. */
+   track 8 + 4/2, thumb 4 + 12/2. Multiples of 4dp are whole pixels at
+   100/125/150/200%, and the thumb is round only when its whole box is one:
+   border-box, with a 1px border. */
 input.range
 {
 	flex: 1;
@@ -859,19 +860,20 @@ input.range sliderprogress
 {
 	margin-top: 0dp;
 	height: 4dp;
-	border-radius: 2dp;
+	padding-right: 4dp; /* its content ends at the thumb's edge: go on under it */
+	border-radius: 2dp 0dp 0dp 2dp;
 	background-color: #2ad4ff;
 }
 
 input.range sliderbar
 {
-	box-sizing: content-box;
-	width: 10dp;
-	height: 10dp;
+	box-sizing: border-box;
+	width: 12dp;
+	height: 12dp;
 	margin-top: 4dp;
 	margin-left: -6dp;
 	margin-right: -6dp;
-	border: 1dp #2ad4ff;
+	border: 1px #2ad4ff;
 	border-radius: 6dp;
 	background-color: #151243;
 }
