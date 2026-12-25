@@ -59,6 +59,7 @@ bool SettingsStore::load(std::string &error) {
     read_bool("dnd", settings.dnd);
     read_bool("auto_answer", settings.auto_answer);
     read_bool("always_on_top", settings.always_on_top);
+    read_bool("call_sounds", settings.call_sounds);
     if (root.find("active_account") && !root.get_string("active_account", settings.active_account))
         warnings.push_back("\"active_account\" is not a string; ignored");
     read_bool("mcp_enabled", settings.mcp_enabled);
@@ -79,13 +80,15 @@ std::string SettingsStore::serialize() const {
     std::string out = "{\"version\":1,\"dnd\":" + std::string(settings.dnd ? "true" : "false") +
                       ",\"auto_answer\":" + (settings.auto_answer ? "true" : "false") +
                       ",\"always_on_top\":" + (settings.always_on_top ? "true" : "false") +
+                      ",\"call_sounds\":" + (settings.call_sounds ? "true" : "false") +
                       ",\"active_account\":" + quote(settings.active_account) +
                       ",\"mcp_enabled\":" + (settings.mcp_enabled ? "true" : "false") +
                       ",\"mcp_port\":" + std::to_string(settings.mcp_port) +
                       ",\"mcp_require_token\":" + (settings.mcp_require_token ? "true" : "false") +
                       ",\"mcp_token\":" + quote(settings.mcp_token);
     for (const auto &[key, value] : root_.object) {
-        if (key == "version" || key == "dnd" || key == "auto_answer" || key == "always_on_top" || key == "active_account" ||
+        if (key == "version" || key == "dnd" || key == "auto_answer" || key == "always_on_top" ||
+            key == "call_sounds" || key == "active_account" ||
             key == "mcp_enabled" || key == "mcp_port" || key == "mcp_require_token" || key == "mcp_token")
             continue;
         out += "," + quote(key) + ":" + json::serialize(value);

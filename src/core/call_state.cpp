@@ -13,7 +13,7 @@ void CallStateMachine::reset() {
 void CallStateMachine::on_outgoing(const std::string &peer_uri, const std::string &peer_name) {
     if (!idle())
         return;
-    state_ = CallState::OutgoingRinging;
+    state_ = CallState::Connecting;
     peer_uri_ = peer_uri;
     peer_name_ = peer_name;
     error_.clear();
@@ -31,12 +31,12 @@ void CallStateMachine::on_incoming(const std::string &peer_uri, const std::strin
 }
 
 void CallStateMachine::on_ringing() {
-    if (state_ == CallState::OutgoingRinging)
-        state_ = CallState::OutgoingRinging; // ringing is the same visible state
+    if (state_ == CallState::Connecting)
+        state_ = CallState::OutgoingRinging;
 }
 
 void CallStateMachine::on_connected(const std::string &peer_uri, const std::string &peer_name) {
-    if (state_ != CallState::OutgoingRinging && state_ != CallState::IncomingRinging)
+    if (!outgoing() && state_ != CallState::IncomingRinging)
         return;
     state_ = CallState::Connected;
     if (!peer_uri.empty())
@@ -47,16 +47,14 @@ void CallStateMachine::on_connected(const std::string &peer_uri, const std::stri
 }
 
 void CallStateMachine::on_ending() {
-    if (state_ == CallState::OutgoingRinging || state_ == CallState::Connected ||
-        state_ == CallState::IncomingRinging)
+    if (can_hangup())
         state_ = CallState::Ending;
 }
 
 void CallStateMachine::on_closed(const std::string &text) {
     if (state_ == CallState::Idle)
         return;
-    if ((state_ == CallState::OutgoingRinging || state_ == CallState::IncomingRinging) &&
-        !text.empty()) {
+    if ((outgoing() || state_ == CallState::IncomingRinging) && !text.empty()) {
         state_ = CallState::Failed;
         error_ = text;
         return;

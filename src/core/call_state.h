@@ -4,7 +4,8 @@
 
 namespace sosip {
 
-enum class CallState { Idle, IncomingRinging, OutgoingRinging, Connected, Ending, Failed };
+// Connecting: our call is sent, the other side does not ring yet.
+enum class CallState { Idle, IncomingRinging, Connecting, OutgoingRinging, Connected, Ending, Failed };
 
 // Pure call state machine for the UI. No SIP, no threads: the engine
 // reports events and the UI applies them here, then gates buttons on
@@ -22,8 +23,11 @@ public:
     bool idle() const { return state_ == CallState::Idle || state_ == CallState::Failed; }
     bool can_call(bool has_number) const { return idle() && has_number; }
     bool can_hangup() const {
-        return state_ == CallState::IncomingRinging ||
-               state_ == CallState::OutgoingRinging || state_ == CallState::Connected;
+        return state_ == CallState::IncomingRinging || outgoing() || state_ == CallState::Connected;
+    }
+    // Our call, not answered yet.
+    bool outgoing() const {
+        return state_ == CallState::Connecting || state_ == CallState::OutgoingRinging;
     }
     bool can_mute() const { return state_ == CallState::Connected; }
     bool can_accept() const { return state_ == CallState::IncomingRinging; }

@@ -412,6 +412,22 @@ std::string recordings_dir() {
     return accounts.empty() ? std::string() : sosip::path_to_utf8(accounts.parent_path() / "recordings");
 }
 
+void send_call_sounds(UiState &ui) {
+    auto command = make_command(sosip::EngineCommandType::SetCallSounds);
+    command.flag = ui.settings.settings.call_sounds;
+    if (!send(ui, std::move(command)))
+        add_log(ui, std::string("Call sounds not applied: ") + kEngineDown);
+}
+
+void set_call_sounds(UiState &ui, bool on) {
+    if (ui.settings.settings.call_sounds == on)
+        return; // the switch was set from the settings, not by hand
+    ui.settings.settings.call_sounds = on;
+    send_call_sounds(ui);
+    save_settings(ui);
+    add_log(ui, on ? "Call sounds on" : "Call sounds off");
+}
+
 std::string toggle(UiState &ui, const std::string &name) {
     if (name == "dnd") {
         ui.settings.settings.dnd = !ui.settings.settings.dnd;
@@ -1938,6 +1954,10 @@ struct UiListener : public Rml::EventListener {
             set_contacts_query(*ui, input_value(*ui, kIdContactSearch));
             return;
         }
+        if (type == kEventChange && id == kIdCallSounds) {
+            set_call_sounds(*ui, by_id(*ui, kIdCallSounds)->HasAttribute("checked"));
+            return;
+        }
         if (type == kEventChange && (id == kIdSpkVolume || id == kIdMicVolume)) {
             if (!ui->levels_syncing)
                 slider_changed(*ui, id == kIdSpkVolume ? sosip::DeviceKind::Player : sosip::DeviceKind::Source,
@@ -2146,9 +2166,18 @@ struct UiListener : public Rml::EventListener {
     }
 };
 
+// Length of the connected call so far, "1:05".
+std::string call_time(const UiState &ui) {
+    const auto secs = std::chrono::duration_cast<std::chrono::seconds>(
+                          std::chrono::steady_clock::now() - ui.connected_at)
+                          .count();
+    return std::to_string(secs / 60) + ":" + (secs % 60 < 10 ? "0" : "") + std::to_string(secs % 60);
+}
+
 const char *call_state_class(sosip::CallState state) {
     switch (state) {
     case sosip::CallState::Idle: return "idle";
+    case sosip::CallState::Connecting: return "connecting";
     case sosip::CallState::IncomingRinging:
     case sosip::CallState::OutgoingRinging: return "ringing";
     case sosip::CallState::Connected: return "connected";
@@ -2220,6 +2249,7 @@ void bridge_handle_engine_event(UiState &ui, sosip::EngineEventMessage *message)
         auto command = make_command(sosip::EngineCommandType::SetDnd);
         command.flag = ui.settings.settings.dnd;
         (void)send(ui, std::move(command));
+        send_call_sounds(ui);
         if (ui.settings.settings.dnd)
             add_log(ui, "Do not disturb is on: incoming calls are refused (480)");
         break;
@@ -2294,6 +2324,12 @@ void bridge_handle_engine_event(UiState &ui, sosip::EngineEventMessage *message)
     case sosip::EngineEventType::CallClosed: {
         // A call we hung up or rejected is never a failure.
         const std::string label = e.local || e.text.empty() ? std::string() : error_label(e.code, e.text);
+        if (ui.connected_at != std::chrono::steady_clock::time_point{}) {
+            const auto now = std::chrono::steady_clock::now();
+            ui.ended_text = "Call ended " + call_time(ui);
+            ui.ended_until = now + std::chrono::seconds(4);
+            ui.connected_at = {};
+        }
         ui.call.on_closed(label);
         add_log(ui, label.empty() ? "Call ended" : "Call ended: " + label);
         record_call(ui, ui.recorder.closed(e.local, label, now_seconds()));
@@ -2419,32 +2455,32 @@ void bridge_refresh(UiState &ui) {
     }
     std::string status;
     switch (state) {
-    case sosip::CallState::Idle: status = "Ready"; break;
+    case sosip::CallState::Idle:
+        status = std::chrono::steady_clock::now() < ui.ended_until ? ui.ended_text : "Ready";
+        break;
     case sosip::CallState::IncomingRinging:
         status = "Incoming call from " +
                  (ui.call.peer_name().empty() ? ui.call.peer_uri() : ui.call.peer_name());
         break;
+    case sosip::CallState::Connecting:
+        status = "Connecting to " + ui.call.peer_uri() + "...";
+        break;
     case sosip::CallState::OutgoingRinging:
-        status = "Calling " + ui.call.peer_uri() + "...";
+        status = "Ringing " + ui.call.peer_uri() + "...";
         break;
-    case sosip::CallState::Connected: {
-        auto secs = std::chrono::duration_cast<std::chrono::seconds>(
-                        std::chrono::steady_clock::now() - ui.connected_at)
-                        .count();
-        status = "Connected to " + ui.call.peer_uri() + " (" + std::to_string(secs / 60) +
-                 ":" + (secs % 60 < 10 ? "0" : "") + std::to_string(secs % 60) + ")";
+    case sosip::CallState::Connected:
+        // The time first: a long address is cut at its end.
+        status = "Connected " + call_time(ui) + " - " + ui.call.peer_uri();
         break;
-    }
     case sosip::CallState::Ending: status = "Ending call..."; break;
     case sosip::CallState::Failed: status = "Failed: " + ui.call.error(); break;
     }
     set_text(ui, kIdCallStatus, status);
-    set_one_class(ui, kIdCallStatus, {"idle", "ringing", "connected", "ending", "failed"},
+    set_one_class(ui, kIdCallDisplay, {"idle", "connecting", "ringing", "connected", "ending", "failed"},
                   call_state_class(state));
 
     const bool incoming = state == sosip::CallState::IncomingRinging;
-    const bool active = state == sosip::CallState::OutgoingRinging ||
-                        state == sosip::CallState::Connected ||
+    const bool active = ui.call.outgoing() || state == sosip::CallState::Connected ||
                         state == sosip::CallState::Ending;
     set_display(ui, kIdControlsIdle, !incoming && !active);
     set_display(ui, kIdControlsActive, active);
@@ -2474,6 +2510,12 @@ void bridge_refresh(UiState &ui) {
     if (ui.account_menu_index >= 0)
         place_account_menu(ui);
     set_text(ui, kIdDevicesLabel, account ? "Devices for " + account_label(*account) : "Audio devices");
+    if (auto *el = by_id(ui, kIdCallSounds); el && el->HasAttribute("checked") != ui.settings.settings.call_sounds) {
+        if (ui.settings.settings.call_sounds)
+            el->SetAttribute("checked", "");
+        else
+            el->RemoveAttribute("checked");
+    }
     refresh_mcp(ui);
     set_class(ui, kIdDevicesHint, "shown", !account);
     // The row says Microphone / Speaker: the chooser shows just the device.
@@ -2536,7 +2578,7 @@ void attach_listeners(UiState &ui) {
                            kIdTogRec, kIdSpkMute, kIdMicMute})
         if (auto *el = by_id(ui, id))
             el->AddEventListener(kEventClick, ui.listener);
-    for (const char *id : {kIdSpkVolume, kIdMicVolume, kIdMcpEnabled, kIdMcpRequireToken})
+    for (const char *id : {kIdSpkVolume, kIdMicVolume, kIdCallSounds, kIdMcpEnabled, kIdMcpRequireToken})
         if (auto *el = by_id(ui, id))
             el->AddEventListener(kEventChange, ui.listener);
     if (auto *el = by_id(ui, kIdMcpPort))
@@ -2642,6 +2684,7 @@ const char *call_state_name(sosip::CallState state) {
     switch (state) {
     case sosip::CallState::Idle: return "Idle";
     case sosip::CallState::IncomingRinging: return "IncomingRinging";
+    case sosip::CallState::Connecting: return "Connecting";
     case sosip::CallState::OutgoingRinging: return "OutgoingRinging";
     case sosip::CallState::Connected: return "Connected";
     case sosip::CallState::Ending: return "Ending";

@@ -153,6 +153,7 @@ def _app_status() -> AppStatus:
     s = app.ask("status")
     nxt = {"Idle": "app_control set_tab to phone, then set_number and press call",
            "IncomingRinging": "press accept or reject",
+           "Connecting": "wait; app_status again",
            "OutgoingRinging": "wait; app_status again",
            "Connected": "press mute or hangup; dial keys send DTMF",
            "Ending": "app_status again until Idle",

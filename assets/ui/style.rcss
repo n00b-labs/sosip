@@ -569,11 +569,24 @@ input selection
 	color: #9a93d6;
 }
 
-#call_status.idle      { color: #9a93d6; }
-#call_status.ringing   { color: #ffe81f; background-color: #4a3200; }
-#call_status.connected { color: #8cf0ff; background-color: #12345f; }
-#call_status.ending    { color: #9a93d6; }
-#call_status.failed    { color: #ff6a4d; background-color: #100e36; }
+/* The whole display takes the colour of the call: blue - sent, yellow -
+   ringing, green - answered, red - failed. */
+#call_display.connecting { border-color: #2ad4ff; background-color: #0d3468; }
+#call_display.ringing    { border-color: #ffe81f; background-color: #4a3200; }
+#call_display.connected  { border-color: #4dff88; background-color: #0b5a2a; }
+#call_display.failed     { border-color: #ff6a4d; background-color: #4d1010; }
+#call_display.connecting #number_input, #call_display.connecting #call_status,
+#call_display.ringing #number_input, #call_display.ringing #call_status,
+#call_display.connected #number_input, #call_display.connected #call_status,
+#call_display.failed #number_input, #call_display.failed #call_status { background-color: transparent; }
+#call_display.connecting #number_input:placeholder-shown { color: #3f78b4; }
+#call_display.ringing #number_input:placeholder-shown { color: #9c7a2a; }
+#call_display.connected #number_input:placeholder-shown { color: #4fae74; }
+#call_display.failed #number_input:placeholder-shown { color: #b06058; }
+#call_display.connecting #call_status { color: #8cf0ff; border-top-color: #1f5f9c; }
+#call_display.ringing #call_status    { color: #ffe81f; border-top-color: #7a5600; }
+#call_display.connected #call_status  { color: #b8ffcf; border-top-color: #1f8f4a; }
+#call_display.failed #call_status     { color: #ff9c86; border-top-color: #8c2a20; }
 
 /* Dial pad: 3 x 4 keys that share the free height. */
 #dialpad
@@ -2500,8 +2513,14 @@ input.range sliderbar, input.range sliderbar:hover, input.range slidertrack:hove
 #logs { background-color: #05041ac0; }
 .log-line:nth-child(even) { background-color: #1a165060; }
 
-/* Ringing: the status line and the accept button pulse. */
-#call_status.ringing { animation: 0.6s sine-in-out infinite alternate pulse; }
+/* Waiting for an answer: the display and the accept button pulse. An
+   answer: one green flash, then a steady colour. */
+#call_display.connecting { animation: 0.8s sine-in-out infinite alternate pulse-connecting; }
+#call_display.ringing { animation: 0.6s sine-in-out infinite alternate pulse-ringing; }
+#call_display.connected { animation: 0.9s cubic-out 1 flash-connected; }
+@keyframes pulse-connecting { from { background-color: #0d3468; } to { background-color: #08162f; } }
+@keyframes pulse-ringing { from { background-color: #5c3e00; } to { background-color: #241800; } }
+@keyframes flash-connected { from { background-color: #18a04c; } to { background-color: #0b5a2a; } }
 #accept_btn { animation: 0.5s sine-in-out infinite alternate pulse; }
 #tog_rec.on { animation: 0.8s sine-in-out infinite alternate pulse; }
 @keyframes pulse { from { opacity: 1; } to { opacity: 0.6; } }

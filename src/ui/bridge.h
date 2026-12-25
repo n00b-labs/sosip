@@ -101,6 +101,8 @@ struct UiState {
     bool account_menu_delete_armed = false;
     std::string accounts_shown; // what the list shows now; rebuilt when it changes
     std::chrono::steady_clock::time_point connected_at{};
+    std::string ended_text; // "Call ended 1:23", shown for a moment after a connected call
+    std::chrono::steady_clock::time_point ended_until{};
     HWND hwnd = nullptr;
     std::vector<std::string> log_lines;
 

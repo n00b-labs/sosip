@@ -63,6 +63,7 @@ struct EngineEventMessage {
 enum class EngineCommandType {
     Call, Answer, Hangup, Mute, Dtmf, SetDevice, SelectAccount,
     SetDnd, // flag: refuse incoming calls with 480
+    SetCallSounds, // flag: play ringing, connect and end signals
     Record, // flag on: record the connected call to text (a .wav path); off: stop
     Quit
 };
@@ -75,7 +76,7 @@ struct EngineCommand {
     bool muted = false;      // Mute
     char digit = 0;          // Dtmf
     int scode = 0;           // Hangup: 0 = normal, 603 = reject
-    bool flag = false;       // SetDnd, Record
+    bool flag = false;       // SetDnd, SetCallSounds, Record
 };
 
 class ISipEngine {

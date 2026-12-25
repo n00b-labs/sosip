@@ -75,6 +75,7 @@ add_library(sosip_core
     src/config/settings_store.cpp
     src/config/store.cpp
     src/core/call_state.cpp
+    src/core/call_tones.cpp
     src/core/history.cpp
     src/core/recording.cpp
     src/mcp/protocol.cpp
@@ -106,6 +107,7 @@ add_executable(sosip src/main.cpp src/headless.cpp src/register.cpp src/call.cpp
     src/sip/engine.cpp
     src/sip/call_recorder.cpp
     src/sip/runtime.cpp
+    src/sip/tone_player.cpp
     src/ui/window.cpp
     src/ui/bridge.cpp
     src/ui/control.cpp

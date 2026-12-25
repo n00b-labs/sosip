@@ -2,6 +2,7 @@
 // Run by build.ps1 via the sosip_tests target.
 #include "config/account.h"
 #include "core/call_state.h"
+#include "core/call_tones.h"
 #include "config/base64.h"
 #include "config/contact.h"
 #include "config/contact_store.h"
@@ -333,13 +334,18 @@ int main() {
         check(!m.can_hangup() && !m.can_mute() && !m.can_accept() && !m.can_dtmf(),
               "idle gates all call buttons");
         m.on_outgoing("sip:bob@127.0.0.1:5061", "Bob");
-        check(m.state() == CallState::OutgoingRinging && m.peer_uri() == "sip:bob@127.0.0.1:5061",
-              "outgoing -> OutgoingRinging with peer");
+        check(m.state() == CallState::Connecting && m.outgoing() && m.peer_uri() == "sip:bob@127.0.0.1:5061",
+              "outgoing -> Connecting with peer");
+        check(m.can_hangup() && !m.can_call(true), "connecting gates: hangup only");
+        m.on_ringing();
+        check(m.state() == CallState::OutgoingRinging && m.outgoing(), "ringing -> OutgoingRinging");
         check(m.can_hangup() && !m.can_mute() && !m.can_accept(), "outgoing gates: hangup only");
         m.on_incoming("sip:eve@127.0.0.1:5061", "Eve");
         check(m.state() == CallState::OutgoingRinging, "second incoming ignored while busy");
         m.on_connected("sip:bob@127.0.0.1:5061", "Bob");
-        check(m.state() == CallState::Connected, "established -> Connected");
+        check(m.state() == CallState::Connected && !m.outgoing(), "established -> Connected");
+        m.on_ringing();
+        check(m.state() == CallState::Connected, "late ringing is ignored");
         check(m.can_mute() && m.can_dtmf() && m.can_hangup() && !m.can_call(true),
               "connected gates: mute, dtmf, hangup");
         m.set_muted(true);
@@ -368,7 +374,7 @@ int main() {
         check(m.state() == CallState::Failed && m.can_call(true) && !m.can_call(false),
               "busy -> Failed, can call again");
         m.on_outgoing("sip:bob@127.0.0.1:5061", "");
-        check(m.state() == CallState::OutgoingRinging && m.error().empty(),
+        check(m.state() == CallState::Connecting && m.error().empty(),
               "outgoing from Failed clears the error");
         m.on_failed("no account selected");
         m.on_incoming("sip:eve@127.0.0.1:5061", "Eve");
@@ -388,6 +394,55 @@ int main() {
         check(m.state() == CallState::Idle, "closed with text after ending -> Idle");
         m.on_ending();
         check(m.state() == CallState::Idle, "ending from Idle is ignored");
+        m.on_outgoing("sip:bob@127.0.0.1:5061", "");
+        m.on_connected("", "");
+        check(m.state() == CallState::Connected, "answered without ringing -> Connected");
+    }
+
+    // --- call sounds ---
+    {
+        using sosip::CallTones;
+        using sosip::Tone;
+        using sosip::ToneAction;
+        CallTones t;
+        check(t.begin(true) == ToneAction::Stop && t.ringing() == ToneAction::Ringback &&
+                  t.ringing() == ToneAction::None,
+              "tones: ringing starts once");
+        check(t.connected() == ToneAction::Connected && t.connected() == ToneAction::None,
+              "tones: one signal for answered + established");
+        check(t.media() == ToneAction::None, "tones: the call's sound does not cut the signal");
+        check(t.closed(true) == ToneAction::Ended, "tones: a connected call ends with its signal");
+        t.begin(true);
+        check(t.progress() == ToneAction::RingbackSoon && t.progress() == ToneAction::None &&
+                  t.media() == ToneAction::Stop && t.progress() == ToneAction::Stop,
+              "tones: the server's ringing replaces ours");
+        check(t.ringing() == ToneAction::Ringback, "tones: ringing without sound after the server's stopped");
+        check(t.closed(false) == ToneAction::Failed, "tones: refused");
+        t.begin(true);
+        t.ringing();
+        check(t.closed(true) == ToneAction::Stop, "tones: our own cancel is silent");
+        t.begin(false);
+        check(t.ringing() == ToneAction::None && t.progress() == ToneAction::None &&
+                  t.closed(false) == ToneAction::Stop,
+              "tones: a missed call is silent");
+        t.begin(false);
+        check(t.connected() == ToneAction::Connected && t.closed(false) == ToneAction::Ended,
+              "tones: an answered incoming call has both signals");
+        for (const Tone tone : {Tone::Ringback, Tone::Connected, Tone::Failed, Tone::Ended}) {
+            const auto s = sosip::make_tone(tone);
+            const std::string name = "tone " + std::to_string(static_cast<int>(tone));
+            int peak = 0, step = 0;
+            for (std::size_t i = 0; i < s.size(); ++i) {
+                peak = std::max(peak, std::abs(static_cast<int>(s[i])));
+                if (i)
+                    step = std::max(step, std::abs(s[i] - s[i - 1]));
+            }
+            check(s.size() > sosip::kToneTailSamples &&
+                      std::all_of(s.end() - sosip::kToneTailSamples, s.end(), [](int v) { return v == 0; }),
+                  name + ": ends in silence");
+            check(peak > 2000 && peak < 16000, name + ": heard, not loud");
+            check(!s.empty() && s.front() == 0 && step < 8000, name + ": no clicks");
+        }
     }
 
     // --- UI element ids ---
@@ -895,17 +950,18 @@ int main() {
               "settings: a file without the MCP keys gives server off, token off, port 8765");
         std::filesystem::remove(path, ec);
         store.settings.dnd = true;
+        store.settings.call_sounds = false;
         store.settings.active_account = "acc-1";
         check(store.save(err), "settings: save");
         sosip::SettingsStore loaded(path);
-        check(loaded.load(err) && loaded.settings.dnd && !loaded.settings.auto_answer &&
+        check(loaded.load(err) && loaded.settings.dnd && !loaded.settings.auto_answer && !loaded.settings.call_sounds &&
                   loaded.settings.active_account == "acc-1",
               "settings: round-trip");
         { std::ofstream out(path, std::ios::binary | std::ios::trunc);
           out << "{\"version\":1,\"dnd\":\"yes\",\"auto_answer\":true,\"always_on_top\":true,\"future\":{\"x\":[1]}}"; }
         sosip::SettingsStore odd(path);
         check(odd.load(err) && !odd.settings.dnd && odd.settings.auto_answer &&
-                  odd.settings.always_on_top && odd.warnings.size() == 1,
+                  odd.settings.always_on_top && odd.settings.call_sounds && odd.warnings.size() == 1,
               "settings: a wrong type keeps its default, with a warning");
         check(odd.save(err), "settings: save next to an unknown key");
         std::ifstream in(path, std::ios::binary);

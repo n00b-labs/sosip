@@ -16,6 +16,8 @@ C++20, on [baresip](https://github.com/baresip/baresip) and [RmlUi](https://gith
 - Makes and answers calls through your SIP provider: dialpad, DTMF, mute, speaker and microphone levels.
 - Keeps several accounts, one of them active, over UDP or TCP.
 - Lets each account have its own microphone and speaker, virtual audio cables included.
+- Shows the call by colour and sound: blue while it is being sent, yellow with ringing, green with a short signal once
+  the other side answers, red with short beeps when it fails. The sounds are switched off in "Settings".
 - Keeps a call history and an address book, both with search.
 - Records a call to a stereo WAV file: you on the left, the other side on the right.
 - Do not disturb, and auto answer for calls that come from your account's server.

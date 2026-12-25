@@ -32,9 +32,9 @@
           </div>
         </div>
 
-        <div class="display">
+        <div id="call_display" class="display idle">
           <input id="number_input" type="text" placeholder="number or sip:user@host"/>
-          <div id="call_status" class="idle">Ready</div>
+          <div id="call_status">Ready</div>
         </div>
 
         <div id="dialpad">
@@ -164,6 +164,12 @@
               <div class="chev"></div>
               <div id="speaker_popup"></div>
             </div>
+          </div>
+        </div>
+        <div class="set-group">
+          <div class="set-row">
+            <label class="set-text" for="call_sounds"><span class="set-label">Call sounds</span><span class="set-hint">Ringing, connect and end signals</span></label>
+            <input id="call_sounds" class="switch" type="checkbox"/>
           </div>
         </div>
         <div id="form_error"></div>

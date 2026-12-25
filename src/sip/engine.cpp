@@ -2,8 +2,10 @@
 
 #include "audio/devices.h"
 #include "config/store.h"
+#include "core/call_tones.h"
 #include "sip/call_recorder.h"
 #include "sip/runtime.h"
+#include "sip/tone_player.h"
 #include "support/text.h"
 
 #include <cstdio>
@@ -28,6 +30,11 @@ namespace {
 // leaked when the queue is freed with messages still in its pipe.
 constexpr int kWake = 1;
 
+// How long to wait for the sound the server promised before our own ringing.
+constexpr uint64_t kRingbackDelayMs = 500;
+// How often a tone played once is asked whether it is over.
+constexpr uint64_t kToneEndCheckMs = 200;
+
 struct EngineState {
     SipEngine *engine = nullptr;
     HWND h_ui = nullptr;
@@ -40,6 +47,10 @@ struct EngineState {
     bool bevent_registered = false;
     bool closing_local = false; // inside ua_hangup called by this engine
     bool dnd = false;           // refuse incoming calls (480) before a call exists
+    CallTones tones;
+    bool call_sounds = true;
+    TonePlayer player;
+    struct tmr tone_tmr = {}; // the delayed ringing, or the end of a tone played once
 };
 
 std::string pl_string(const struct pl &pl) {
@@ -110,6 +121,48 @@ EngineEvent peer_event(EngineEventType type, const struct call *call) {
     return e;
 }
 
+void stop_tone(EngineState *st) {
+    tmr_cancel(&st->tone_tmr);
+    st->player.stop();
+}
+
+void on_tone_end_timer(void *arg) {
+    auto *st = static_cast<EngineState *>(arg);
+    if (st->player.finished())
+        st->player.stop();
+    else
+        tmr_start(&st->tone_tmr, kToneEndCheckMs, on_tone_end_timer, st);
+}
+
+// On the account's speaker, like the call itself. A tone that cannot be
+// played is only a line in the output: the call goes on.
+void start_tone(EngineState *st, Tone tone) {
+    stop_tone(st);
+    if (!st->call_sounds)
+        return;
+    const bool repeat = tone == Tone::Ringback;
+    if (const int err = st->player.start(tone, repeat, st->account.audio_player_dev))
+        std::fprintf(stderr, "engine: a call sound could not be played: %d\n", err);
+    else if (!repeat)
+        tmr_start(&st->tone_tmr, kToneEndCheckMs, on_tone_end_timer, st);
+}
+
+void on_ringback_timer(void *arg) { start_tone(static_cast<EngineState *>(arg), Tone::Ringback); }
+
+void play_action(EngineState *st, ToneAction action) {
+    switch (action) {
+    case ToneAction::None: break;
+    case ToneAction::Stop: stop_tone(st); break;
+    case ToneAction::Ringback: start_tone(st, Tone::Ringback); break;
+    case ToneAction::RingbackSoon:
+        tmr_start(&st->tone_tmr, kRingbackDelayMs, on_ringback_timer, st);
+        break;
+    case ToneAction::Connected: start_tone(st, Tone::Connected); break;
+    case ToneAction::Failed: start_tone(st, Tone::Failed); break;
+    case ToneAction::Ended: start_tone(st, Tone::Ended); break;
+    }
+}
+
 // Call events are forwarded only for the call the UI shows: the one this
 // engine started or accepted. baresip itself refuses a second incoming
 // call (call_max_calls 1), so other calls are rare, but their events must
@@ -161,6 +214,7 @@ void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
         if (!call || st->current_call)
             break;
         st->current_call = call;
+        play_action(st, st->tones.begin(false));
         EngineEvent e = peer_event(EngineEventType::IncomingCall, call);
         e.from_server = st->incoming_from_server;
         post_event(st, std::move(e));
@@ -169,23 +223,34 @@ void on_bevent(enum bevent_ev ev, struct bevent *event, void *arg) {
     case BEVENT_CALL_OUTGOING:
         if (struct call *call = bevent_get_call(event); is_current(st, call)) {
             st->current_call = call;
+            play_action(st, st->tones.begin(true));
             post_event(st, peer_event(EngineEventType::OutgoingCall, call));
         }
         break;
     case BEVENT_CALL_RINGING:
-        if (struct call *call = bevent_get_call(event); is_current(st, call))
+    case BEVENT_CALL_PROGRESS: // the same, with sound from the server
+        if (struct call *call = bevent_get_call(event); is_current(st, call)) {
+            play_action(st, ev == BEVENT_CALL_RINGING ? st->tones.ringing() : st->tones.progress());
             post_event(st, peer_event(EngineEventType::Ringing, call));
+        }
+        break;
+    case BEVENT_CALL_RTPESTAB:
+        if (is_current(st, bevent_get_call(event)))
+            play_action(st, st->tones.media());
         break;
     case BEVENT_CALL_ANSWERED:
     case BEVENT_CALL_ESTABLISHED:
-        if (struct call *call = bevent_get_call(event); is_current(st, call))
+        if (struct call *call = bevent_get_call(event); is_current(st, call)) {
+            play_action(st, st->tones.connected());
             post_event(st, peer_event(EngineEventType::Connected, call));
+        }
         break;
     case BEVENT_CALL_CLOSED: {
         struct call *call = bevent_get_call(event);
         if (!is_current(st, call))
             break;
         st->current_call = nullptr;
+        play_action(st, st->tones.closed(st->closing_local));
         post_recording_stopped(st); // a recording ends with its call
         EngineEvent e = simple_event(EngineEventType::CallClosed);
         e.local = st->closing_local;
@@ -361,6 +426,7 @@ void run_command(EngineState *st, EngineCommand &cmd) {
             EngineEvent e = simple_event(EngineEventType::CallFailed);
             e.code = mapped.code;
             e.text = "call could not start: " + mapped.message;
+            play_action(st, ToneAction::Failed);
             post_event(st, std::move(e));
         } else {
             st->current_call = call;
@@ -384,6 +450,7 @@ void run_command(EngineState *st, EngineCommand &cmd) {
             if (st->current_call == call) {
                 // CLOSED was not delivered; close the visible call anyway.
                 st->current_call = nullptr;
+                play_action(st, st->tones.closed(true));
                 post_recording_stopped(st);
                 EngineEvent e = simple_event(EngineEventType::CallClosed);
                 e.local = true;
@@ -434,6 +501,11 @@ void run_command(EngineState *st, EngineCommand &cmd) {
         break;
     case EngineCommandType::SetDnd:
         st->dnd = cmd.flag;
+        break;
+    case EngineCommandType::SetCallSounds:
+        st->call_sounds = cmd.flag;
+        if (!cmd.flag)
+            stop_tone(st);
         break;
     case EngineCommandType::Record:
         if (!cmd.flag) {
@@ -572,10 +644,13 @@ cleanup:
         post_event(&st, engine_error(ErrorCode::Unknown, "engine stopped: " + failure, true));
     }
     st.mq = static_cast<struct mqueue *>(mem_deref(st.mq));
+    stop_tone(&st);
+    st.call_sounds = false; // the calls closed below end in silence
     if (runtime.ua_ready())
         ua_stop_all(true);
     if (st.bevent_registered)
         bevent_unregister(on_bevent);
+    st.player.close(); // needs baresip
     call_recorder_unregister(); // a no-op when it was never registered
     runtime.close();
 }
